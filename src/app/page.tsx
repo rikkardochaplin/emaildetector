@@ -58,9 +58,19 @@ export default function HomePage() {
     provider: 'local',
     apiKey: ''
   });
+  const [hasServerGemini, setHasServerGemini] = useState(false);
 
-  // Load user & config from localStorage
+  // Load user & config from localStorage + check server Gemini status
   useEffect(() => {
+    fetch('/api/config')
+      .then((r) => r.json())
+      .then((cfg) => {
+        if (cfg.hasServerGemini) {
+          setHasServerGemini(true);
+        }
+      })
+      .catch(() => {});
+
     try {
       const savedConfig = localStorage.getItem('xp_mailshield_config');
       if (savedConfig) {
@@ -364,7 +374,9 @@ export default function HomePage() {
             onOpenOptions={() => setIsOptionsOpen(true)}
             onOpenLogs={() => setIsEventViewerOpen(true)}
             currentEngine={
-              config.provider === 'gemini' ? 'Gemini 2.5 Flash' : 'Smart Heuristics v2.6'
+              hasServerGemini || config.apiKey || config.provider === 'gemini'
+                ? 'Google Gemini AI'
+                : 'Smart Heuristics v2.6'
             }
           />
 
@@ -415,7 +427,9 @@ export default function HomePage() {
                 <Sparkles className="w-3 h-3 text-blue-600" />
                 <span>Mesin Aktif:</span>
                 <strong className="text-blue-900">
-                  {config.provider === 'gemini' ? 'Gemini AI' : 'Smart Heuristics'}
+                  {hasServerGemini || config.apiKey || config.provider === 'gemini'
+                    ? 'Google Gemini AI'
+                    : 'Smart Heuristics'}
                 </strong>
               </div>
             </div>
