@@ -9,13 +9,14 @@ interface GeminiModelItem {
 
 export async function POST(req: NextRequest) {
   try {
-    const { apiKey } = await req.json();
+    const body = await req.json().catch(() => ({}));
+    const key = (body.apiKey && typeof body.apiKey === 'string' && body.apiKey.trim())
+      ? body.apiKey.trim()
+      : (process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || '').trim();
 
-    if (!apiKey || typeof apiKey !== 'string' || apiKey.trim() === '') {
-      return NextResponse.json({ valid: false, error: 'Kunci API kosong.' }, { status: 400 });
+    if (!key) {
+      return NextResponse.json({ valid: false, error: 'Kunci API kosong dan belum dikonfigurasi di server.' }, { status: 400 });
     }
-
-    const key = apiKey.trim();
 
     // 1. Query Google AI Studio ModelService.ListModels
     const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${key}`;
@@ -90,11 +91,13 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    const isServerKey = !body.apiKey;
     return NextResponse.json({
       valid: true,
       activeModel: chosenModel,
       supportedModels,
-      message: `Sukses! Kunci Anda mendukung ${supportedModels.length} model. Model aktif otomatis disetel ke: ${chosenModel}`
+      isServerKey,
+      message: `Sukses! Kunci ${isServerKey ? 'Sistem Server' : 'Anda'} aktif dan mendukung model: ${chosenModel}`
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Gagal menghubungi server Google Gemini.';

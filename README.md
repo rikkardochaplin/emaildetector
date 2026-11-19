@@ -87,14 +87,16 @@ Aplikasi ini dibangun menggunakan **Next.js 16 App Router** yang didesain *zero-
 1. Push repository ini ke akun GitHub Anda:
    ```bash
    git branch -M main
-   git remote add origin https://github.com/USERNAME/email-check-xp.git
+   git remote add origin https://github.com/rikkardochaplin/emaildetector.git
    git push -u origin main
    ```
-2. Kunjungi [vercel.com](https://vercel.com) dan login dengan GitHub Anda.
-3. Klik **"Add New..."** ➜ **"Project"** ➜ Pilih repo **email-check-xp** ➜ Klik **"Import"**.
-4. *(Opsional)* Pada bagian **Environment Variables**, tambahkan:
-   - `GEMINI_API_KEY`: *(API Key Google Gemini Anda)*
-5. Klik **"Deploy"**. Dalam ~45 detik aplikasi Anda akan aktif dengan domain `.vercel.app` gratis!
+2. Kunjungi [vercel.com](https://vercel.com) dan login dengan akun GitHub Anda.
+3. Klik **"Add New..."** ➜ **"Project"** ➜ Pilih repo **emaildetector** ➜ Klik **"Import"**.
+4. **Environment Variables**:
+   Tambahkan variabel lingkungan agar pengunjung tidak perlu memasukkan kunci manual:
+   - **Key**: `GEMINI_API_KEY`
+   - **Value**: *(API Key Google Gemini Anda)*
+5. Klik **"Deploy"**. Dalam ~45 detik aplikasi Anda akan aktif dengan domain `.vercel.app` gratis dan langsung siap digunakan oleh seluruh staf/pengunjung!
 
 ### Cara 2: Deploy Langsung via Vercel CLI
 ```bash

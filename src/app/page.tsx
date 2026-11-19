@@ -55,26 +55,19 @@ export default function HomePage() {
 
   // AI Configuration (stored in localStorage)
   const [config, setConfig] = useState<ApiConfig>({
-    provider: 'local',
+    provider: 'gemini',
     apiKey: ''
   });
   const [hasServerGemini, setHasServerGemini] = useState(false);
 
   // Load user & config from localStorage + check server Gemini status
   useEffect(() => {
-    fetch('/api/config')
-      .then((r) => r.json())
-      .then((cfg) => {
-        if (cfg.hasServerGemini) {
-          setHasServerGemini(true);
-        }
-      })
-      .catch(() => {});
-
+    let savedLocalConfig: ApiConfig | null = null;
     try {
-      const savedConfig = localStorage.getItem('xp_mailshield_config');
-      if (savedConfig) {
-        setConfig(JSON.parse(savedConfig));
+      const saved = localStorage.getItem('xp_mailshield_config');
+      if (saved) {
+        savedLocalConfig = JSON.parse(saved);
+        if (savedLocalConfig) setConfig(savedLocalConfig);
       }
       const savedUser = localStorage.getItem('xp_mailshield_user');
       if (savedUser) {
@@ -85,6 +78,22 @@ export default function HomePage() {
     } catch {
       // Ignore
     }
+
+    fetch('/api/config')
+      .then((r) => r.json())
+      .then((cfg) => {
+        if (cfg.hasServerGemini) {
+          setHasServerGemini(true);
+          // If user hasn't explicitly entered a custom key, default provider to gemini
+          setConfig((prev) => {
+            if (!prev.apiKey) {
+              return { ...prev, provider: 'gemini' };
+            }
+            return prev;
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleSaveUser = () => {
@@ -265,6 +274,7 @@ export default function HomePage() {
         onClose={() => setIsOptionsOpen(false)}
         config={config}
         onSaveConfig={handleSaveConfig}
+        hasServerGemini={hasServerGemini}
       />
 
       {/* Event Viewer Logs Modal */}

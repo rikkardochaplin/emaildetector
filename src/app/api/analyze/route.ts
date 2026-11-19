@@ -70,15 +70,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const apiKey = data.apiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    const serverApiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || '').trim();
+    const apiKey = (data.apiKey && typeof data.apiKey === 'string' && data.apiKey.trim()) ? data.apiKey.trim() : serverApiKey;
     const provider = data.provider || (apiKey ? 'gemini' : 'local');
     const customModel = data.customModel;
 
     let analysisResult: EmailAnalysisResult | null = null;
     let fallbackNotice = '';
 
-    // If API Key is present, ALWAYS prioritize Gemini AI
-    if (apiKey && (provider === 'gemini' || provider === 'auto' || Boolean(data.apiKey))) {
+    // If API Key is present, ALWAYS prioritize Gemini AI unless explicitly set to local
+    if (apiKey && provider !== 'local') {
       try {
         analysisResult = await analyzeWithGemini(input, apiKey, customModel);
       } catch (aiErr: unknown) {
@@ -180,9 +181,10 @@ PENTING: Balas HANYA dengan JSON valid yang sesuai struktur tersebut. Jangan tam
   
   const fallbackList = [
     preferredModel,
-    ...discoveredModels,
     'gemini-2.5-flash',
     'gemini-2.0-flash',
+    'gemini-flash-latest',
+    ...discoveredModels,
     'gemini-2.5-pro',
     'gemini-1.5-flash',
     'gemini-pro'
