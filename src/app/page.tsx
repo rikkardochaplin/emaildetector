@@ -174,6 +174,7 @@ export default function HomePage() {
     const payload: EmailAnalysisInput & { 
       apiKey?: string; 
       provider?: string;
+      customModel?: string;
       userName: string;
       department: string;
     } = {
@@ -186,6 +187,7 @@ export default function HomePage() {
       rawEmail: inputMode === 'raw' ? rawEmail : '',
       apiKey: config.apiKey,
       provider: config.provider,
+      customModel: config.customModel,
       userName: userName.trim() || 'Staf Pamerindo',
       department: department.trim() || 'Umum'
     };

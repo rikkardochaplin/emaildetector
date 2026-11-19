@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { ApiConfig } from '@/types/email';
-import { Sparkles, Key, Check, X, AlertCircle, RotateCw } from 'lucide-react';
+import { Sparkles, Key, Check, X, AlertCircle, RotateCw, Cpu } from 'lucide-react';
 import { sound } from '@/lib/sound';
 
 interface XpOptionsModalProps {
@@ -23,6 +23,8 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
     config.apiKey ? 'gemini' : config.provider === 'gemini' ? 'gemini' : 'local'
   );
   const [apiKey, setApiKey] = useState(config.apiKey || '');
+  const [selectedModel, setSelectedModel] = useState(config.customModel || '');
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [savedAlert, setSavedAlert] = useState(false);
   const [testingKey, setTestingKey] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -50,13 +52,20 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
       const data = await res.json();
       if (res.ok && data.valid) {
         sound.playScanSuccess();
+        const models: string[] = data.supportedModels || [];
+        setAvailableModels(models);
+        const active = data.activeModel || models[0] || 'gemini-2.0-flash';
+        setSelectedModel(active);
         setTestResult({
           success: true,
-          message: `Koneksi Berhasil! Model Gemini 1.5 Flash aktif dan merespons.`
+          message: `Koneksi Berhasil! Kunci Anda aktif dan mendukung model: ${active}`
         });
         setProvider('gemini');
       } else {
         sound.playError();
+        if (data.supportedModels && data.supportedModels.length > 0) {
+          setAvailableModels(data.supportedModels);
+        }
         setTestResult({
           success: false,
           message: data.error || 'API Key tidak valid atau ditolak oleh Google.'
@@ -78,7 +87,8 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
     const finalProvider = apiKey.trim() ? 'gemini' : provider;
     onSaveConfig({
       provider: finalProvider,
-      apiKey: apiKey.trim()
+      apiKey: apiKey.trim(),
+      customModel: selectedModel || undefined
     });
     setSavedAlert(true);
     setTimeout(() => {
@@ -156,7 +166,7 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
         </div>
 
         {/* Tab Body */}
-        <div className="p-3 bg-white border-l border-r border-b border-[#7f9db9] text-xs min-h-[240px] max-h-[70vh] overflow-y-auto">
+        <div className="p-3 bg-white border-l border-r border-b border-[#7f9db9] text-xs min-h-[250px] max-h-[75vh] overflow-y-auto">
           {activeTab === 'ai' && (
             <div className="flex flex-col gap-3">
               <div className="text-gray-700 leading-relaxed">
@@ -177,11 +187,11 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-gray-900 block">Google Gemini AI</span>
                     <span className="text-[10px] text-blue-800 font-semibold bg-blue-100 px-1.5 py-0.2 rounded-xs">
-                      Cloud AI Resmi
+                      Auto Model Discovery
                     </span>
                   </div>
                   <span className="text-gray-600 text-[11px] block mt-0.5 mb-1.5">
-                    Memakai model cerdas Gemini 1.5 Flash via Google AI Studio API. Sangat teliti mendeteksi phishing dan konteks manipulasi.
+                    Sistem otomatis mendeteksi model Gemini yang didukung oleh API Key akun Anda.
                   </span>
 
                   <div className="mt-2 pt-2 border-t border-gray-200 flex flex-col gap-1.5">
@@ -208,10 +218,11 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
                         className="xp-btn px-2.5 py-1 text-[11px] font-semibold text-blue-900 disabled:opacity-50 shrink-0 flex items-center gap-1"
                       >
                         {testingKey && <RotateCw className="w-3 h-3 animate-spin" />}
-                        <span>{testingKey ? 'Menguji...' : 'Uji Kunci'}</span>
+                        <span>{testingKey ? 'Memindai...' : 'Uji Kunci'}</span>
                       </button>
                     </div>
 
+                    {/* Test Key Result */}
                     {testResult && (
                       <div
                         className={`p-1.5 rounded-xs text-[11px] flex items-start gap-1.5 ${
@@ -226,6 +237,27 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
                           <AlertCircle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
                         )}
                         <span className="leading-tight">{testResult.message}</span>
+                      </div>
+                    )}
+
+                    {/* Supported Models Selector (if discovered) */}
+                    {availableModels.length > 0 && (
+                      <div className="mt-1 p-2 bg-[#eef3fb] border border-[#bcd0ee] rounded-xs flex flex-col gap-1">
+                        <label className="font-semibold text-gray-800 flex items-center gap-1">
+                          <Cpu className="w-3.5 h-3.5 text-blue-700" />
+                          <span>Pilih Model Gemini Aktif ({availableModels.length} Tersedia):</span>
+                        </label>
+                        <select
+                          value={selectedModel}
+                          onChange={(e) => setSelectedModel(e.target.value)}
+                          className="xp-input w-full p-1 font-semibold text-blue-900"
+                        >
+                          {availableModels.map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     )}
                   </div>
@@ -247,7 +279,7 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
                     Smart Heuristic Engine v2.6 (Bawaan / Tanpa API Key)
                   </span>
                   <span className="text-gray-600 text-[11px] block mt-0.5">
-                    100% lokal, cepat, dan bekerja offline tanpa kuota. Dilengkapi perbaikan pencocokan kata utuh (*whole-word boundary*).
+                    100% lokal, cepat, dan bekerja offline tanpa kuota. Sudah diperbaiki dengan pencocokan kata utuh (*whole-word boundary*).
                   </span>
                 </div>
               </label>
@@ -281,7 +313,7 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
               <div>
                 <h4 className="font-bold text-sm text-gray-900">XP MailShield Pro 2006</h4>
                 <p className="text-[11px] text-gray-600">AI Phishing & Threat Analyzer Edition</p>
-                <p className="text-[10px] text-gray-400 mt-1">Versi 2.6.5 (Build 2600.fixed_ai)</p>
+                <p className="text-[10px] text-gray-400 mt-1">Versi 2.6.6 (Build 2600.model_discovery)</p>
               </div>
               <p className="text-[11px] text-gray-700 max-w-xs mt-2 border-t border-gray-200 pt-2">
                 Didedikasikan untuk menjaga keamanan email dengan sentuhan nostalgia klasik era keemasan komputasi.

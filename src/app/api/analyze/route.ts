@@ -72,6 +72,7 @@ export async function POST(req: NextRequest) {
 
     const apiKey = data.apiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
     const provider = data.provider || (apiKey ? 'gemini' : 'local');
+    const customModel = data.customModel;
 
     let analysisResult: EmailAnalysisResult | null = null;
     let fallbackNotice = '';
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
     // If API Key is present, ALWAYS prioritize Gemini AI
     if (apiKey && (provider === 'gemini' || provider === 'auto' || Boolean(data.apiKey))) {
       try {
-        analysisResult = await analyzeWithGemini(input, apiKey);
+        analysisResult = await analyzeWithGemini(input, apiKey, customModel);
       } catch (aiErr: unknown) {
         const errMsg = aiErr instanceof Error ? aiErr.message : String(aiErr);
         console.error('Gemini AI call failed:', errMsg);
@@ -128,7 +129,29 @@ export async function POST(req: NextRequest) {
   }
 }
 
-async function analyzeWithGemini(input: EmailAnalysisInput, apiKey: string): Promise<EmailAnalysisResult> {
+async function getAvailableModels(apiKey: string): Promise<string[]> {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, {
+      cache: 'no-store'
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const models = data.models || [];
+      return models
+        .filter((m: { supportedGenerationMethods?: string[] }) => m.supportedGenerationMethods?.includes('generateContent'))
+        .map((m: { name: string }) => m.name.replace(/^models\//, ''));
+    }
+  } catch {
+    // Ignore list failures
+  }
+  return [];
+}
+
+async function analyzeWithGemini(
+  input: EmailAnalysisInput, 
+  apiKey: string,
+  preferredModel?: string
+): Promise<EmailAnalysisResult> {
   const prompt = `Anda adalah seorang Analis Keamanan Siber (Cybersecurity Threat Analyst) ahli spesialis deteksi Phishing, Malware, Business Email Compromise (BEC), dan Email Spoofing.
 Lakukan analisis mendalam terhadap email berikut dan berikan penilaian dalam format JSON valid tanpa tanda markdown (hanya JSON mentah).
 
@@ -152,8 +175,21 @@ Instruksi Analisis:
 
 PENTING: Balas HANYA dengan JSON valid yang sesuai struktur tersebut. Jangan tambahkan penjelasan teks di luar JSON.`;
 
-  // Try gemini-1.5-flash (Google AI Studio standard production endpoint)
-  const modelsToTry = ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-1.5-pro'];
+  // Dynamically discover supported models for this specific API key
+  const discoveredModels = await getAvailableModels(apiKey);
+  
+  const fallbackList = [
+    preferredModel,
+    ...discoveredModels,
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-2.5-pro',
+    'gemini-1.5-flash',
+    'gemini-pro'
+  ].filter(Boolean) as string[];
+
+  // Deduplicate while preserving order
+  const modelsToTry = Array.from(new Set(fallbackList));
   let lastError: Error | null = null;
 
   for (const model of modelsToTry) {

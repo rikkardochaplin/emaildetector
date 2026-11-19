@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+interface GeminiModelItem {
+  name: string;
+  displayName?: string;
+  description?: string;
+  supportedGenerationMethods?: string[];
+}
+
 export async function POST(req: NextRequest) {
   try {
     const { apiKey } = await req.json();
@@ -9,29 +16,85 @@ export async function POST(req: NextRequest) {
     }
 
     const key = apiKey.trim();
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`;
 
-    const response = await fetch(url, {
+    // 1. Query Google AI Studio ModelService.ListModels
+    const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${key}`;
+    const listRes = await fetch(listUrl, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store'
+    });
+
+    if (!listRes.ok) {
+      const errJson = await listRes.json().catch(() => null);
+      const errMsg = errJson?.error?.message || `Status HTTP ${listRes.status}`;
+      return NextResponse.json({
+        valid: false,
+        error: `Google API Error: ${errMsg}`
+      }, { status: 400 });
+    }
+
+    const listData = await listRes.json();
+    const allModels: GeminiModelItem[] = listData.models || [];
+
+    // Filter models that support generateContent
+    const supportedModels = allModels
+      .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
+      .map((m) => m.name.replace(/^models\//, ''));
+
+    if (supportedModels.length === 0) {
+      return NextResponse.json({
+        valid: false,
+        error: 'API Key valid, namun tidak ditemukan model yang mendukung generateContent pada akun ini.'
+      }, { status: 400 });
+    }
+
+    // Pick best model based on priority
+    const priorityOrder = [
+      'gemini-2.5-flash',
+      'gemini-2.0-flash',
+      'gemini-2.5-pro',
+      'gemini-2.0-pro',
+      'gemini-1.5-flash',
+      'gemini-1.5-pro',
+      'gemini-pro'
+    ];
+
+    let chosenModel = supportedModels[0];
+    for (const p of priorityOrder) {
+      const found = supportedModels.find(m => m === p || m.startsWith(p));
+      if (found) {
+        chosenModel = found;
+        break;
+      }
+    }
+
+    // 2. Perform a test ping generation with chosenModel
+    const testGenUrl = `https://generativelanguage.googleapis.com/v1beta/models/${chosenModel}:generateContent?key=${key}`;
+    const genRes = await fetch(testGenUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: 'Balas hanya dengan kata: OK' }] }]
-      })
+      }),
+      cache: 'no-store'
     });
 
-    if (!response.ok) {
-      const err = await response.json().catch(() => null);
-      const message = err?.error?.message || `Status HTTP ${response.status}`;
-      return NextResponse.json({ valid: false, error: message }, { status: 400 });
+    if (!genRes.ok) {
+      const genErr = await genRes.json().catch(() => null);
+      const genErrMsg = genErr?.error?.message || `HTTP ${genRes.status}`;
+      return NextResponse.json({
+        valid: false,
+        error: `Model ${chosenModel} gagal diuji: ${genErrMsg}`,
+        supportedModels
+      }, { status: 400 });
     }
-
-    const data = await response.json();
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
     return NextResponse.json({
       valid: true,
-      model: 'gemini-1.5-flash',
-      response: text?.trim() || 'OK'
+      activeModel: chosenModel,
+      supportedModels,
+      message: `Sukses! Kunci Anda mendukung ${supportedModels.length} model. Model aktif otomatis disetel ke: ${chosenModel}`
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Gagal menghubungi server Google Gemini.';
