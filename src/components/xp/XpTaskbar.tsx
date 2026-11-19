@@ -59,7 +59,7 @@ export const XpTaskbar: React.FC<XpTaskbarProps> = ({
             className="fixed inset-0 z-40"
             onClick={() => setStartOpen(false)}
           />
-          <div className="fixed bottom-8 left-0 w-72 sm:w-80 bg-white border-2 border-[#0055eb] rounded-tr-lg shadow-2xl z-50 overflow-hidden flex flex-col text-xs select-none">
+          <div className="fixed bottom-8 left-0 w-[calc(100vw-1rem)] sm:w-80 max-w-sm bg-white border-2 border-[#0055eb] rounded-tr-lg shadow-2xl z-50 overflow-hidden flex flex-col text-xs select-none">
             {/* Start Menu Header */}
             <div className="bg-gradient-to-r from-[#1c528f] via-[#2a68b2] to-[#4288d0] p-2.5 flex items-center gap-2.5 text-white shadow-sm">
               <div className="w-9 h-9 rounded-sm bg-white/20 border border-white/40 flex items-center justify-center font-bold text-base shadow-inner">

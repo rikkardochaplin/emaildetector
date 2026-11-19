@@ -129,16 +129,19 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
       <div className="xp-window w-full max-w-4xl bg-[#ece9d8] shadow-2xl flex flex-col max-h-[92vh] border-2 border-[#0055eb] rounded-t-md overflow-hidden">
         {/* Title Bar */}
         <div className="xp-titlebar h-7 px-2 flex items-center justify-between text-white font-bold">
-          <div className="flex items-center gap-1.5">
-            <FileText className="w-3.5 h-3.5 text-yellow-300" />
-            <span>Event Viewer - [Security & User Audit Logs (eventvwr.msc)]</span>
+          <div className="flex items-center gap-1.5 truncate mr-2">
+            <FileText className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
+            <span className="truncate">
+              <span className="hidden sm:inline">Event Viewer - [Security & User Audit Logs (eventvwr.msc)]</span>
+              <span className="sm:hidden">Event Viewer (Logs)</span>
+            </span>
           </div>
           <button
             onClick={() => {
               sound.playClick();
               onClose();
             }}
-            className="w-4 h-4 bg-red-600 border border-white text-white flex items-center justify-center rounded-xs text-[10px] hover:brightness-110"
+            className="w-4 h-4 bg-red-600 border border-white text-white flex items-center justify-center rounded-xs text-[10px] hover:brightness-110 shrink-0"
           >
             <X className="w-2.5 h-2.5 stroke-[3]" />
           </button>
@@ -206,9 +209,9 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
 
         {/* Table & Details Split Pane */}
         <div className="flex-1 flex flex-col overflow-hidden bg-white">
-          {/* Table Area */}
-          <div className="overflow-y-auto max-h-[320px] border-b border-[#7f9db9]">
-            <table className="w-full text-left border-collapse text-[11px]">
+          {/* Table Area (Horizontal swipe on mobile) */}
+          <div className="overflow-x-auto overflow-y-auto max-h-[260px] sm:max-h-[320px] border-b border-[#7f9db9]">
+            <table className="w-full min-w-[580px] text-left border-collapse text-[11px]">
               <thead className="bg-[#ece9d8] sticky top-0 border-b border-[#9c9a91] text-gray-800 select-none shadow-xs">
                 <tr>
                   <th className="p-1.5 border-r border-[#d4d0c8] w-8 text-center">Tipe</th>

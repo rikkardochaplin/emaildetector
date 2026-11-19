@@ -222,7 +222,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen pb-12 flex flex-col items-center justify-start p-2 sm:p-4 text-xs">
+    <div className="min-h-[100dvh] pb-16 sm:pb-12 flex flex-col items-center justify-start p-1.5 sm:p-4 text-xs">
       {/* Options Dialog Modal */}
       <XpOptionsModal
         isOpen={isOptionsOpen}
@@ -268,12 +268,12 @@ export default function HomePage() {
         />
 
         {/* Operator / User Banner for Audit Tracking */}
-        <div className="bg-[#f2efe4] border-b border-[#d8d6c8] px-3 py-1 flex items-center justify-between flex-wrap gap-2 text-[11px] select-none">
-          <div className="flex items-center gap-1.5 text-gray-700">
+        <div className="bg-[#f2efe4] border-b border-[#d8d6c8] px-2.5 sm:px-3 py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-[11px] select-none">
+          <div className="flex items-center gap-1.5 text-gray-700 flex-wrap">
             <User className="w-3.5 h-3.5 text-blue-700 shrink-0" />
             <span className="font-semibold text-gray-800">Operator Audit:</span>
             {isEditingUser ? (
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 flex-wrap">
                 <input
                   type="text"
                   value={userName}
@@ -297,11 +297,11 @@ export default function HomePage() {
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 flex-wrap">
                 <strong className="text-blue-900">{userName}</strong>
                 <span className="text-gray-400">|</span>
                 <span className="flex items-center gap-0.5 text-gray-600">
-                  <Building2 className="w-3 h-3 text-gray-400" />
+                  <Building2 className="w-3 h-3 text-gray-400 shrink-0" />
                   {department}
                 </span>
                 <button
@@ -315,7 +315,7 @@ export default function HomePage() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 self-start sm:self-auto">
             <button
               type="button"
               onClick={() => {
@@ -324,14 +324,14 @@ export default function HomePage() {
               }}
               className="text-[#002eab] hover:underline flex items-center gap-1 font-semibold text-[11px]"
             >
-              <History className="w-3 h-3 text-purple-700" />
+              <History className="w-3 h-3 text-purple-700 shrink-0" />
               <span>Lihat Rekap Log Pengguna (Event Viewer)</span>
             </button>
           </div>
         </div>
 
         {/* Body Split: Sidebar + Main Content */}
-        <div className="flex flex-col md:flex-row min-h-[520px]">
+        <div className="flex flex-col md:flex-row min-h-[500px]">
           {/* Left Explorer Sidebar */}
           <XpSidebar
             onSelectSample={handleSelectSample}
@@ -343,7 +343,7 @@ export default function HomePage() {
           />
 
           {/* Right Main Work Area */}
-          <main className="flex-1 bg-white p-3 sm:p-4 flex flex-col gap-3 overflow-y-auto max-h-[calc(100vh-160px)]">
+          <main className="flex-1 bg-white p-2.5 sm:p-4 flex flex-col gap-3 overflow-y-auto max-h-none md:max-h-[calc(100dvh-170px)]">
             {/* Mode Switcher Tabs */}
             <div className="flex items-center justify-between border-b border-[#7f9db9] pb-1.5 flex-wrap gap-2">
               <div className="flex items-center gap-1">

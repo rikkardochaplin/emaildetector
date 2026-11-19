@@ -20,12 +20,13 @@ export const XpTitlebar: React.FC<XpTitlebarProps> = ({
   return (
     <div className="xp-titlebar h-8 px-2 flex items-center justify-between select-none rounded-t-md">
       {/* Title & Icon */}
-      <div className="flex items-center gap-2 overflow-hidden">
-        <div className="w-4 h-4 bg-[#002eab] rounded-sm flex items-center justify-center shadow-inner">
+      <div className="flex items-center gap-2 overflow-hidden mr-2">
+        <div className="w-4 h-4 bg-[#002eab] rounded-sm flex items-center justify-center shadow-inner shrink-0">
           <ShieldAlert className="w-3.5 h-3.5 text-yellow-300" />
         </div>
         <span className="font-bold text-xs tracking-wide text-white truncate drop-shadow">
-          {title}
+          <span className="hidden sm:inline">{title}</span>
+          <span className="sm:hidden truncate">XP MailShield Pro 2006</span>
         </span>
       </div>
 
