@@ -74,19 +74,22 @@ export async function POST(req: NextRequest) {
     const provider = data.provider || (apiKey ? 'gemini' : 'local');
 
     let analysisResult: EmailAnalysisResult | null = null;
+    let fallbackNotice = '';
 
-    // If Gemini API is available and requested
-    if (apiKey && (provider === 'gemini' || provider === 'auto')) {
+    // If API Key is present, ALWAYS prioritize Gemini AI
+    if (apiKey && (provider === 'gemini' || provider === 'auto' || Boolean(data.apiKey))) {
       try {
         analysisResult = await analyzeWithGemini(input, apiKey);
-      } catch (aiErr) {
-        console.error('Gemini AI failed, falling back to heuristic engine:', aiErr);
+      } catch (aiErr: unknown) {
+        const errMsg = aiErr instanceof Error ? aiErr.message : String(aiErr);
+        console.error('Gemini AI call failed:', errMsg);
+        fallbackNotice = `Gemini AI tidak dapat merespons (${errMsg}). Menggunakan mesin heuristik lokal.`;
       }
     }
 
     // Default or fallback to Smart Heuristic Engine
     if (!analysisResult) {
-      analysisResult = analyzeEmailHeuristically(input);
+      analysisResult = analyzeEmailHeuristically(input, fallbackNotice);
     }
 
     // Extract requester metadata for Audit Logs
@@ -125,11 +128,11 @@ export async function POST(req: NextRequest) {
   }
 }
 
-async function analyzeWithGemini(input: EmailAnalysisInput, apiKey: string): Promise<EmailAnalysisResult | null> {
+async function analyzeWithGemini(input: EmailAnalysisInput, apiKey: string): Promise<EmailAnalysisResult> {
   const prompt = `Anda adalah seorang Analis Keamanan Siber (Cybersecurity Threat Analyst) ahli spesialis deteksi Phishing, Malware, Business Email Compromise (BEC), dan Email Spoofing.
 Lakukan analisis mendalam terhadap email berikut dan berikan penilaian dalam format JSON valid tanpa tanda markdown (hanya JSON mentah).
 
-Data Email:
+Data Email yang diperiksa:
 - Pengirim (From): ${input.sender}
 - Balasan (Reply-To): ${input.replyTo || 'Tidak ada'}
 - Subjek: ${input.subject}
@@ -139,54 +142,78 @@ ${input.body}
 - Lampiran / Attachments: ${(input.attachments || []).join(', ') || 'Tidak ada'}
 
 Instruksi Analisis:
-1. Tentukan threatLevel: 'safe' | 'suspicious' | 'dangerous'
+1. threatLevel: 'safe' | 'suspicious' | 'dangerous'
 2. threatScore: angka bulat 0 - 100 (0 sangat aman, 100 sangat berbahaya/malware/phishing aktif)
 3. summary: Ringkasan singkat risiko dalam Bahasa Indonesia (2-3 kalimat)
-4. attackerIntent: Penjelasan niat jahat penyerang dalam Bahasa Indonesia (apa yang mereka incar, misal: pencurian akun bank, penyebaran malware trojan, pemerasan, dll.)
-5. threatFactors: Array objek [ { category: 'spoofing'|'social_engineering'|'links'|'malware'|'urgency', title: string, description: string, severity: 'low'|'medium'|'high'|'critical', evidence?: string } ]
+4. attackerIntent: Penjelasan niat jahat penyerang dalam Bahasa Indonesia (apa yang mereka incar, misal: pencurian akun bank, penyebaran malware trojan, pemerasan, atau tidak ada niat jahat jika aman)
+5. threatFactors: Array objek [ { category: 'spoofing'|'social_engineering'|'links'|'malware'|'urgency', title: string, description: string, severity: 'low'|'medium'|'high'|'critical', evidence?: string } ]. JANGAN sebutkan bank atau brand tertentu jika memang TIDAK ADA di email tersebut!
 6. technicalDetails: { senderAuthenticity: string, domainCheck: string, linkSafety: string, attachmentRisk: string }
 7. recommendations: Array string berisi langkah pencegahan konkret (Bahasa Indonesia)
 
-Balas HANYA dengan JSON valid yang sesuai struktur tersebut.`;
+PENTING: Balas HANYA dengan JSON valid yang sesuai struktur tersebut. Jangan tambahkan penjelasan teks di luar JSON.`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+  // Try gemini-1.5-flash (Google AI Studio standard production endpoint)
+  const modelsToTry = ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-1.5-pro'];
+  let lastError: Error | null = null;
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.2
+  for (const model of modelsToTry) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.2
+          }
+        }),
+        cache: 'no-store'
+      });
+
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => null);
+        const errMsg = errJson?.error?.message || `HTTP ${response.status}`;
+        throw new Error(`${model}: ${errMsg}`);
       }
-    }),
-    cache: 'no-store'
-  });
 
-  if (!response.ok) {
-    throw new Error(`Gemini API returned status ${response.status}`);
+      const jsonResponse = await response.json();
+      const rawText = jsonResponse.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        throw new Error(`Model ${model} mengembalikan respons kosong.`);
+      }
+
+      // Clean markdown fences if any
+      let cleanJson = rawText.trim();
+      if (cleanJson.startsWith('```json')) {
+        cleanJson = cleanJson.replace(/^```json\s*/, '').replace(/\s*```$/, '');
+      } else if (cleanJson.startsWith('```')) {
+        cleanJson = cleanJson.replace(/^```\s*/, '').replace(/\s*```$/, '');
+      }
+
+      const parsed = JSON.parse(cleanJson);
+      return {
+        threatLevel: parsed.threatLevel || 'suspicious',
+        threatScore: typeof parsed.threatScore === 'number' ? parsed.threatScore : 50,
+        summary: parsed.summary || 'Analisis AI selesai.',
+        attackerIntent: parsed.attackerIntent || 'Tidak dapat menentukan niat penyerang.',
+        threatFactors: parsed.threatFactors || [],
+        technicalDetails: parsed.technicalDetails || {
+          senderAuthenticity: 'Telah diperiksa oleh Gemini AI',
+          domainCheck: 'Domain diperiksa',
+          linkSafety: 'Tautan diperiksa',
+          attachmentRisk: 'Lampiran diperiksa'
+        },
+        recommendations: parsed.recommendations || ['Selalu berhati-hati saat menerima email dari pengirim yang tidak dikenal.'],
+        analyzedWith: `Google Gemini AI (${model})`,
+        timestamp: new Date().toISOString()
+      };
+    } catch (err: unknown) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      console.warn(`Failed with model ${model}, trying next...`, lastError.message);
+    }
   }
 
-  const jsonResponse = await response.json();
-  const rawText = jsonResponse.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) return null;
-
-  const parsed = JSON.parse(rawText);
-  return {
-    threatLevel: parsed.threatLevel || 'suspicious',
-    threatScore: typeof parsed.threatScore === 'number' ? parsed.threatScore : 50,
-    summary: parsed.summary || 'Analisis selesai.',
-    attackerIntent: parsed.attackerIntent || 'Tidak dapat menentukan niat penyerang.',
-    threatFactors: parsed.threatFactors || [],
-    technicalDetails: parsed.technicalDetails || {
-      senderAuthenticity: 'Telah diperiksa oleh Gemini AI',
-      domainCheck: 'Domain diperiksa',
-      linkSafety: 'Tautan diperiksa',
-      attachmentRisk: 'Lampiran diperiksa'
-    },
-    recommendations: parsed.recommendations || ['Selalu berhati-hati saat menerima email dari pengirim yang tidak dikenal.'],
-    analyzedWith: 'Gemini 2.5 Flash AI Engine',
-    timestamp: new Date().toISOString()
-  };
+  throw lastError || new Error('Semua model Gemini gagal dihubungi.');
 }

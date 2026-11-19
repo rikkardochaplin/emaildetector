@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { ApiConfig } from '@/types/email';
-import { Sparkles, Key, Check, Info, X } from 'lucide-react';
+import { Sparkles, Key, Check, X, AlertCircle, RotateCw } from 'lucide-react';
 import { sound } from '@/lib/sound';
 
 interface XpOptionsModalProps {
@@ -18,19 +18,66 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
   config,
   onSaveConfig
 }) => {
-  const [activeTab, setActiveTab] = useState<'general' | 'ai' | 'about'>('ai');
+  const [activeTab, setActiveTab] = useState<'ai' | 'general' | 'about'>('ai');
   const [provider, setProvider] = useState<'gemini' | 'local'>(
-    config.provider === 'gemini' ? 'gemini' : 'local'
+    config.apiKey ? 'gemini' : config.provider === 'gemini' ? 'gemini' : 'local'
   );
   const [apiKey, setApiKey] = useState(config.apiKey || '');
   const [savedAlert, setSavedAlert] = useState(false);
+  const [testingKey, setTestingKey] = useState(false);
+  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
   if (!isOpen) return null;
 
+  const handleTestKey = async () => {
+    if (!apiKey.trim()) {
+      sound.playError();
+      setTestResult({ success: false, message: 'Masukkan API Key terlebih dahulu.' });
+      return;
+    }
+
+    sound.playClick();
+    setTestingKey(true);
+    setTestResult(null);
+
+    try {
+      const res = await fetch('/api/test-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: apiKey.trim() })
+      });
+
+      const data = await res.json();
+      if (res.ok && data.valid) {
+        sound.playScanSuccess();
+        setTestResult({
+          success: true,
+          message: `Koneksi Berhasil! Model Gemini 1.5 Flash aktif dan merespons.`
+        });
+        setProvider('gemini');
+      } else {
+        sound.playError();
+        setTestResult({
+          success: false,
+          message: data.error || 'API Key tidak valid atau ditolak oleh Google.'
+        });
+      }
+    } catch {
+      sound.playError();
+      setTestResult({
+        success: false,
+        message: 'Gagal terhubung ke internet/server untuk menguji kunci.'
+      });
+    } finally {
+      setTestingKey(false);
+    }
+  };
+
   const handleSave = () => {
     sound.playClick();
+    const finalProvider = apiKey.trim() ? 'gemini' : provider;
     onSaveConfig({
-      provider,
+      provider: finalProvider,
       apiKey: apiKey.trim()
     });
     setSavedAlert(true);
@@ -41,20 +88,20 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center z-50 p-3 select-none">
+    <div className="fixed inset-0 bg-black/45 backdrop-blur-xs flex items-center justify-center z-50 p-2 sm:p-4 select-none">
       <div className="xp-window w-full max-w-md bg-[#ece9d8] shadow-2xl overflow-hidden border-2 border-[#0055eb] rounded-t-md">
         {/* Title Bar */}
         <div className="xp-titlebar h-7 px-2 flex items-center justify-between text-xs font-bold text-white">
-          <span className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
-            Opsi & Pengaturan AI Engine
+          <span className="flex items-center gap-1.5 truncate">
+            <Sparkles className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
+            <span>Opsi & Pengaturan AI Engine</span>
           </span>
           <button
             onClick={() => {
               sound.playClick();
               onClose();
             }}
-            className="w-4 h-4 bg-red-600 border border-white text-white flex items-center justify-center rounded-xs text-[10px] hover:brightness-110"
+            className="w-4 h-4 bg-red-600 border border-white text-white flex items-center justify-center rounded-xs text-[10px] hover:brightness-110 shrink-0"
           >
             <X className="w-2.5 h-2.5 stroke-[3]" />
           </button>
@@ -109,15 +156,84 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
         </div>
 
         {/* Tab Body */}
-        <div className="p-3 bg-white border-l border-r border-b border-[#7f9db9] text-xs min-h-[220px]">
+        <div className="p-3 bg-white border-l border-r border-b border-[#7f9db9] text-xs min-h-[240px] max-h-[70vh] overflow-y-auto">
           {activeTab === 'ai' && (
             <div className="flex flex-col gap-3">
               <div className="text-gray-700 leading-relaxed">
-                Pilih mesin analisis yang ingin digunakan untuk memeriksa email phishing dan malware:
+                Pilih mesin analisis yang ingin digunakan untuk memeriksa email:
               </div>
 
-              {/* Radio Engine 1: Built-in */}
-              <label className="flex items-start gap-2 p-2 rounded-xs border border-gray-200 bg-[#f9f9f6] cursor-pointer hover:border-blue-400">
+              {/* Radio Engine 1: Gemini AI */}
+              <label className="flex items-start gap-2 p-2 rounded-xs border border-blue-200 bg-[#f4f7fd] cursor-pointer hover:border-blue-500">
+                <input
+                  type="radio"
+                  name="provider"
+                  value="gemini"
+                  checked={provider === 'gemini'}
+                  onChange={() => setProvider('gemini')}
+                  className="mt-0.5"
+                />
+                <div className="w-full">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-gray-900 block">Google Gemini AI</span>
+                    <span className="text-[10px] text-blue-800 font-semibold bg-blue-100 px-1.5 py-0.2 rounded-xs">
+                      Cloud AI Resmi
+                    </span>
+                  </div>
+                  <span className="text-gray-600 text-[11px] block mt-0.5 mb-1.5">
+                    Memakai model cerdas Gemini 1.5 Flash via Google AI Studio API. Sangat teliti mendeteksi phishing dan konteks manipulasi.
+                  </span>
+
+                  <div className="mt-2 pt-2 border-t border-gray-200 flex flex-col gap-1.5">
+                    <label className="text-[11px] font-semibold text-gray-700 flex items-center gap-1">
+                      <Key className="w-3.5 h-3.5 text-amber-600" />
+                      Gemini API Key:
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="password"
+                        placeholder="AIzaSy..."
+                        value={apiKey}
+                        onChange={(e) => {
+                          setApiKey(e.target.value);
+                          setProvider('gemini');
+                          setTestResult(null);
+                        }}
+                        className="xp-input flex-1 p-1.5 font-mono text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleTestKey}
+                        disabled={testingKey || !apiKey.trim()}
+                        className="xp-btn px-2.5 py-1 text-[11px] font-semibold text-blue-900 disabled:opacity-50 shrink-0 flex items-center gap-1"
+                      >
+                        {testingKey && <RotateCw className="w-3 h-3 animate-spin" />}
+                        <span>{testingKey ? 'Menguji...' : 'Uji Kunci'}</span>
+                      </button>
+                    </div>
+
+                    {testResult && (
+                      <div
+                        className={`p-1.5 rounded-xs text-[11px] flex items-start gap-1.5 ${
+                          testResult.success
+                            ? 'bg-emerald-50 border border-emerald-500 text-emerald-800'
+                            : 'bg-red-50 border border-red-500 text-red-800'
+                        }`}
+                      >
+                        {testResult.success ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                        ) : (
+                          <AlertCircle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                        )}
+                        <span className="leading-tight">{testResult.message}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </label>
+
+              {/* Radio Engine 2: Local Heuristics */}
+              <label className="flex items-start gap-2 p-2 rounded-xs border border-gray-200 bg-[#f9f9f6] cursor-pointer hover:border-gray-400">
                 <input
                   type="radio"
                   name="provider"
@@ -128,51 +244,11 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
                 />
                 <div>
                   <span className="font-bold text-gray-900 block">
-                    Built-in Smart Heuristic Engine v2.6 (Rekomendasi Cepat)
+                    Smart Heuristic Engine v2.6 (Bawaan / Tanpa API Key)
                   </span>
                   <span className="text-gray-600 text-[11px] block mt-0.5">
-                    100% instan, tanpa kuota/koneksi API eksternal, mendeteksi phishing bank Indonesia (BCA, Mandiri, BRI), spoofing domain, urgensi palsu, dan malware payload (.exe, .iso, .apk).
+                    100% lokal, cepat, dan bekerja offline tanpa kuota. Dilengkapi perbaikan pencocokan kata utuh (*whole-word boundary*).
                   </span>
-                </div>
-              </label>
-
-              {/* Radio Engine 2: Gemini AI */}
-              <label className="flex items-start gap-2 p-2 rounded-xs border border-gray-200 bg-[#f9f9f6] cursor-pointer hover:border-blue-400">
-                <input
-                  type="radio"
-                  name="provider"
-                  value="gemini"
-                  checked={provider === 'gemini'}
-                  onChange={() => setProvider('gemini')}
-                  className="mt-0.5"
-                />
-                <div className="w-full">
-                  <span className="font-bold text-gray-900 block flex items-center justify-between">
-                    <span>Google Gemini 2.5 Flash AI</span>
-                    <span className="text-[10px] text-blue-700 font-semibold bg-blue-100 px-1.5 rounded-xs">Cloud AI</span>
-                  </span>
-                  <span className="text-gray-600 text-[11px] block mt-0.5 mb-1.5">
-                    Menggunakan model LLM Gemini untuk penalaran siber tingkat lanjut & analisis niat manipulasi bahasa alami.
-                  </span>
-
-                  {provider === 'gemini' && (
-                    <div className="mt-2 pt-2 border-t border-gray-200 flex flex-col gap-1">
-                      <label className="text-[11px] font-semibold text-gray-700 flex items-center gap-1">
-                        <Key className="w-3 h-3 text-amber-600" />
-                        Gemini API Key (Opsional jika sudah diset di Vercel/ENV):
-                      </label>
-                      <input
-                        type="password"
-                        placeholder="AIzaSy..."
-                        value={apiKey}
-                        onChange={(e) => setApiKey(e.target.value)}
-                        className="xp-input w-full p-1.5 font-mono text-xs"
-                      />
-                      <span className="text-[10px] text-gray-500">
-                        Kunci API disimpan hanya di browser lokal Anda (localStorage) secara aman.
-                      </span>
-                    </div>
-                  )}
                 </div>
               </label>
             </div>
@@ -188,10 +264,10 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
               <div className="xp-groupbox bg-[#ffffff]">
                 <span className="xp-groupbox-legend">Fitur Terintegrasi</span>
                 <ul className="list-disc pl-4 mt-1 flex flex-col gap-1 text-[11px]">
-                  <li>Otomatis ekstraksi URL dan lampiran ganda</li>
-                  <li>Inspeksi spoofing SPF/DKIM & header Reply-To</li>
-                  <li>Dukungan paste EML mentah / RFC822 header</li>
-                  <li>Antarmuka retro responsif Windows XP Luna Blue</li>
+                  <li>Deteksi spoofing SPF/DKIM & header Reply-To</li>
+                  <li>Inspeksi muatan malware (.exe, .iso, .apk)</li>
+                  <li>Dukungan paste email mentah / header RFC822</li>
+                  <li>Audit logging otomatis & export CSV</li>
                 </ul>
               </div>
             </div>
@@ -205,7 +281,7 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
               <div>
                 <h4 className="font-bold text-sm text-gray-900">XP MailShield Pro 2006</h4>
                 <p className="text-[11px] text-gray-600">AI Phishing & Threat Analyzer Edition</p>
-                <p className="text-[10px] text-gray-400 mt-1">Versi 2.6.4 (Build 2600.xpsp_sp3_gdr)</p>
+                <p className="text-[10px] text-gray-400 mt-1">Versi 2.6.5 (Build 2600.fixed_ai)</p>
               </div>
               <p className="text-[11px] text-gray-700 max-w-xs mt-2 border-t border-gray-200 pt-2">
                 Didedikasikan untuk menjaga keamanan email dengan sentuhan nostalgia klasik era keemasan komputasi.

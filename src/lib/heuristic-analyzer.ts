@@ -1,6 +1,14 @@
 import { EmailAnalysisInput, EmailAnalysisResult, ThreatFactor, ThreatLevel } from '@/types/email';
 
-export function analyzeEmailHeuristically(input: EmailAnalysisInput): EmailAnalysisResult {
+// Helper to match whole words only to avoid false positives (e.g. 'bri' in 'pemberitahuan' or 'hybrid')
+function hasWord(text: string, word: string): boolean {
+  if (!text || !word) return false;
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(^|[^a-zA-Z0-9])${escaped}([^a-zA-Z0-9]|$)`, 'i');
+  return regex.test(text);
+}
+
+export function analyzeEmailHeuristically(input: EmailAnalysisInput, fallbackReason?: string): EmailAnalysisResult {
   const factors: ThreatFactor[] = [];
   let score = 0;
 
@@ -13,15 +21,16 @@ export function analyzeEmailHeuristically(input: EmailAnalysisInput): EmailAnaly
   // 1. SENDER & DOMAIN ANALYSIS
   const freeEmailDomains = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'yopmail.com', 'mail.com'];
   const dangerousTLDs = ['.tk', '.xyz', '.online', '.top', '.click', '.club', '.ru', '.cf', '.gq', '.ml'];
+  
   const majorBrands = [
-    { name: 'BCA / KlikBCA', official: 'bca.co.id', keywords: ['bca', 'klikbca'] },
+    { name: 'BCA / KlikBCA', official: 'bca.co.id', keywords: ['bca', 'klikbca', 'keybca'] },
     { name: 'Bank Mandiri / Livin', official: 'bankmandiri.co.id', keywords: ['mandiri', 'livin'] },
-    { name: 'BRI / BRImo', official: 'bri.co.id', keywords: ['bri', 'brimo'] },
-    { name: 'BNI', official: 'bni.co.id', keywords: ['bni'] },
-    { name: 'DHL / Logistics', official: 'dhl.com', keywords: ['dhl'] },
+    { name: 'BRI / BRImo', official: 'bri.co.id', keywords: ['bri', 'brimo', 'bank bri'] },
+    { name: 'BNI', official: 'bni.co.id', keywords: ['bni', 'bank bni'] },
+    { name: 'DHL / Logistics', official: 'dhl.com', keywords: ['dhl', 'dhl express'] },
     { name: 'FedEx', official: 'fedex.com', keywords: ['fedex'] },
-    { name: 'Microsoft 365', official: 'microsoft.com', keywords: ['microsoft', 'office365', 'outlook'] },
-    { name: 'Google Workspace', official: 'google.com', keywords: ['google', 'gmail'] },
+    { name: 'Microsoft 365', official: 'microsoft.com', keywords: ['microsoft', 'office365', 'outlook 365'] },
+    { name: 'Google Workspace', official: 'google.com', keywords: ['google workspace', 'google account'] },
     { name: 'PayPal', official: 'paypal.com', keywords: ['paypal'] },
     { name: 'Pamerindo Official', official: 'pamerindo.com', keywords: ['pamerindo'] },
   ];
@@ -43,20 +52,23 @@ export function analyzeEmailHeuristically(input: EmailAnalysisInput): EmailAnaly
     }
   }
 
-  // Check Brand Impersonation vs Domain
+  // Check Brand Impersonation vs Domain (USING WHOLE WORD BOUNDARIES ONLY)
   for (const brand of majorBrands) {
-    const isBrandMentioned = brand.keywords.some(k => senderLower.includes(k) || allText.includes(k));
-    if (isBrandMentioned) {
+    const isBrandInSender = brand.keywords.some(k => hasWord(senderLower, k));
+    const isBrandInBody = brand.keywords.some(k => hasWord(allText, k));
+
+    if (isBrandInSender || isBrandInBody) {
       const isOfficialDomain = senderLower.includes(`@${brand.official}`) || senderLower.includes(`.${brand.official}`);
       const isFreeEmail = freeEmailDomains.some(d => senderLower.includes(`@${d}`));
       const hasSuspiciousTLD = dangerousTLDs.some(tld => senderLower.includes(tld));
+      const hasFakePortalKeyword = senderLower.includes('-portal') || senderLower.includes('-verifikasi') || senderLower.includes('-security');
 
-      if (!isOfficialDomain && (isFreeEmail || hasSuspiciousTLD || senderLower.includes('-portal') || senderLower.includes('-verifikasi'))) {
+      if (!isOfficialDomain && (isFreeEmail || hasSuspiciousTLD || hasFakePortalKeyword)) {
         score += 35;
         factors.push({
           category: 'spoofing',
           title: `Penipuan Identitas Brand Resmi (${brand.name})`,
-          description: `Email mengatasnamakan ${brand.name}, namun domain pengirim BUKAN domain resmi (${brand.official}). Pengirim menggunakan domain pihak ketiga yang mencurigakan.`,
+          description: `Email mengatasnamakan ${brand.name}, namun domain pengirim BUKAN domain resmi (${brand.official}). Pengirim menggunakan email pihak ketiga/gratisan yang mencurigakan.`,
           severity: 'critical',
           evidence: `Pengirim: ${input.sender}`
         });
@@ -66,9 +78,9 @@ export function analyzeEmailHeuristically(input: EmailAnalysisInput): EmailAnaly
   }
 
   // Check CEO / Executive Fraud (Whaling / BEC)
-  const isCeoFraud = (senderLower.includes('ceo') || senderLower.includes('director') || subjectLower.includes('strictly confidential') || allText.includes('confidential'))
+  const isCeoFraud = (hasWord(senderLower, 'ceo') || hasWord(senderLower, 'director') || hasWord(allText, 'strictly confidential') || hasWord(allText, 'confidential'))
     && freeEmailDomains.some(d => senderLower.includes(d))
-    && (allText.includes('transfer') || allText.includes('pembayaran') || allText.includes('uang muka') || allText.includes('rtgs'));
+    && (hasWord(allText, 'transfer') || hasWord(allText, 'pembayaran') || hasWord(allText, 'uang muka') || hasWord(allText, 'rtgs'));
 
   if (isCeoFraud) {
     score += 35;
@@ -81,7 +93,7 @@ export function analyzeEmailHeuristically(input: EmailAnalysisInput): EmailAnaly
     });
   }
 
-  // 2. SOCIAL ENGINEERING & URGENCY
+  // 2. SOCIAL ENGINEERING & URGENCY (MATCH WHOLE PHRASES)
   const urgencyKeywords = [
     '1x24 jam', '24 jam', '12 jam', 'segera', 'urgent', 'diblokir', 'permanen',
     'suspended', 'pembekuan', 'sebelum batas waktu', 'jangan abaikan', 'strictly confidential',
@@ -115,7 +127,6 @@ export function analyzeEmailHeuristically(input: EmailAnalysisInput): EmailAnaly
 
   // 3. SUSPICIOUS LINKS
   const links = input.links || [];
-  // Extract URLs from body if not supplied
   const urlRegex = /(https?:\/\/[^\s]+)/gi;
   const extractedUrls = input.body.match(urlRegex) || [];
   const allUrls = Array.from(new Set([...links, ...extractedUrls]));
@@ -218,6 +229,10 @@ export function analyzeEmailHeuristically(input: EmailAnalysisInput): EmailAnaly
     recommendations.push('Tetap terapkan prinsip kehati-hatian standar saat berinteraksi dengan tautan eksternal.');
   }
 
+  const engineLabel = fallbackReason
+    ? `Smart Heuristic Engine (Catatan: ${fallbackReason})`
+    : 'Smart Heuristic Security Engine v2.6 (Fixed Word-Boundary Edition)';
+
   return {
     threatLevel,
     threatScore: finalScore,
@@ -231,7 +246,7 @@ export function analyzeEmailHeuristically(input: EmailAnalysisInput): EmailAnaly
       attachmentRisk: factors.some(f => f.category === 'malware') ? 'BERBAHAYA: Ekstensi payload / executable terdeteksi' : attachments.length > 0 ? 'Lampiran dokumen standar' : 'Tidak ada lampiran'
     },
     recommendations,
-    analyzedWith: 'Smart Heuristic Security Engine v2.6 (Windows XP Edition)',
+    analyzedWith: engineLabel,
     timestamp: new Date().toISOString()
   };
 }

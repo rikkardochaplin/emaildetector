@@ -201,7 +201,31 @@ export default function HomePage() {
         throw new Error('Gagal menghubungi server analisis.');
       }
 
-      const data: EmailAnalysisResult = await response.json();
+      const data: EmailAnalysisResult & { logId?: string } = await response.json();
+
+      // Save to client-side localStorage audit logs so it persists 100% in serverless
+      try {
+        const clientLogEntry = {
+          id: data.logId || `log-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          userName: userName.trim() || 'Staf Pamerindo',
+          department: department.trim() || 'Umum',
+          emailSubject: subject || (inputMode === 'raw' ? 'Raw Email Scan' : '(Tanpa Subjek)'),
+          sender: sender || '(Pengirim Tidak Diketahui)',
+          threatLevel: data.threatLevel,
+          threatScore: data.threatScore,
+          ip: 'Client / Web',
+          location: 'Vercel Web App',
+          userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Browser Client',
+          analyzedWith: data.analyzedWith
+        };
+        const existing = localStorage.getItem('xp_mailshield_audit_logs');
+        const parsed = existing ? JSON.parse(existing) : [];
+        parsed.unshift(clientLogEntry);
+        localStorage.setItem('xp_mailshield_audit_logs', JSON.stringify(parsed.slice(0, 200)));
+      } catch (e) {
+        console.error('Failed to save log locally:', e);
+      }
       
       // Delay slightly for nostalgic scanning feel
       setTimeout(() => {

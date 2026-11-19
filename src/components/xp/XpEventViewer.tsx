@@ -32,13 +32,41 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
   const fetchLogs = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/logs');
-      if (res.ok) {
-        const data = await res.json();
-        setLogs(data.logs || []);
-        if (data.logs?.length > 0 && !selectedLog) {
-          setSelectedLog(data.logs[0]);
+      let serverLogs: ScanLogEntry[] = [];
+      try {
+        const res = await fetch('/api/logs');
+        if (res.ok) {
+          const data = await res.json();
+          serverLogs = data.logs || [];
         }
+      } catch {
+        // serverless offline fallback
+      }
+
+      // Merge with client-side localStorage so logs are 100% persistent on Vercel
+      let clientLogs: ScanLogEntry[] = [];
+      try {
+        const saved = localStorage.getItem('xp_mailshield_audit_logs');
+        if (saved) clientLogs = JSON.parse(saved);
+      } catch {
+        // ignore
+      }
+
+      const combined = [...clientLogs, ...serverLogs];
+      const uniqueMap = new Map<string, ScanLogEntry>();
+      combined.forEach((item) => {
+        if (item && item.id && !uniqueMap.has(item.id)) {
+          uniqueMap.set(item.id, item);
+        }
+      });
+
+      const uniqueList = Array.from(uniqueMap.values()).sort(
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+      );
+
+      setLogs(uniqueList);
+      if (uniqueList.length > 0 && !selectedLog) {
+        setSelectedLog(uniqueList[0]);
       }
     } catch (err) {
       console.error('Failed to fetch logs:', err);
@@ -60,11 +88,16 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
     sound.playClick();
     try {
       await fetch('/api/logs', { method: 'DELETE' });
-      setLogs([]);
-      setSelectedLog(null);
-    } catch (err) {
-      console.error(err);
+    } catch {
+      // ignore
     }
+    try {
+      localStorage.removeItem('xp_mailshield_audit_logs');
+    } catch {
+      // ignore
+    }
+    setLogs([]);
+    setSelectedLog(null);
   };
 
   const handleExportCSV = () => {
