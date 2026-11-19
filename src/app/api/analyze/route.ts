@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { EmailAnalysisInput, EmailAnalysisResult } from '@/types/email';
 import { analyzeEmailHeuristically } from '@/lib/heuristic-analyzer';
+import { addLog } from '@/lib/logs-store';
 
 function parseRawEmailHeaders(raw: string): Partial<EmailAnalysisInput> {
   const result: Partial<EmailAnalysisInput> = {
@@ -72,21 +73,49 @@ export async function POST(req: NextRequest) {
     const apiKey = data.apiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
     const provider = data.provider || (apiKey ? 'gemini' : 'local');
 
+    let analysisResult: EmailAnalysisResult | null = null;
+
     // If Gemini API is available and requested
     if (apiKey && (provider === 'gemini' || provider === 'auto')) {
       try {
-        const geminiResult = await analyzeWithGemini(input, apiKey);
-        if (geminiResult) {
-          return NextResponse.json(geminiResult);
-        }
+        analysisResult = await analyzeWithGemini(input, apiKey);
       } catch (aiErr) {
         console.error('Gemini AI failed, falling back to heuristic engine:', aiErr);
       }
     }
 
     // Default or fallback to Smart Heuristic Engine
-    const result = analyzeEmailHeuristically(input);
-    return NextResponse.json(result);
+    if (!analysisResult) {
+      analysisResult = analyzeEmailHeuristically(input);
+    }
+
+    // Extract requester metadata for Audit Logs
+    const forwardedFor = req.headers.get('x-forwarded-for');
+    const ip = forwardedFor ? forwardedFor.split(',')[0].trim() : req.headers.get('x-real-ip') || '127.0.0.1';
+    const country = req.headers.get('x-vercel-ip-country');
+    const city = req.headers.get('x-vercel-ip-city');
+    const location = country ? `${city || 'Unknown'}, ${country}` : 'Localhost / Internal';
+    const userAgent = req.headers.get('user-agent') || 'Browser Client';
+
+    // Record Log Entry
+    const logEntry = addLog({
+      userName: data.userName || 'Staf Pamerindo',
+      department: data.department || 'Operasional',
+      emailSubject: input.subject || '(Tanpa Subjek)',
+      sender: input.sender || '(Pengirim Tidak Diketahui)',
+      threatLevel: analysisResult.threatLevel,
+      threatScore: analysisResult.threatScore,
+      ip,
+      location,
+      userAgent,
+      analyzedWith: analysisResult.analyzedWith
+    });
+
+    return NextResponse.json({
+      ...analysisResult,
+      logged: true,
+      logId: logEntry.id
+    });
   } catch (error: unknown) {
     console.error('Analysis error:', error);
     return NextResponse.json(

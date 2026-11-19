@@ -10,19 +10,22 @@ import {
   ChevronUp,
   Cpu,
   Lock,
-  ExternalLink
+  ExternalLink,
+  History
 } from 'lucide-react';
 import { sound } from '@/lib/sound';
 
 interface XpSidebarProps {
   onSelectSample: (id: string) => void;
   onOpenOptions: () => void;
+  onOpenLogs: () => void;
   currentEngine: string;
 }
 
 export const XpSidebar: React.FC<XpSidebarProps> = ({
   onSelectSample,
   onOpenOptions,
+  onOpenLogs,
   currentEngine
 }) => {
   const [tasksOpen, setTasksOpen] = useState(true);
@@ -53,9 +56,20 @@ export const XpSidebar: React.FC<XpSidebarProps> = ({
             <button
               onClick={() => {
                 sound.playClick();
+                onOpenLogs();
+              }}
+              className="text-left font-bold text-purple-900 hover:underline flex items-center gap-1.5 pb-1 border-b border-[#b5c7ed]"
+            >
+              <History className="w-3.5 h-3.5 text-purple-700 shrink-0" />
+              <span>Buka Event Viewer (Log)</span>
+            </button>
+
+            <button
+              onClick={() => {
+                sound.playClick();
                 onSelectSample('bca-phishing');
               }}
-              className="text-left hover:underline flex items-center gap-1.5"
+              className="text-left hover:underline flex items-center gap-1.5 pt-0.5"
             >
               <AlertTriangle className="w-3 h-3 text-red-600 shrink-0" />
               <span>Simulasi Phishing BCA</span>
@@ -119,6 +133,10 @@ export const XpSidebar: React.FC<XpSidebarProps> = ({
             <div className="flex justify-between items-center py-0.5 border-b border-[#b5c7ed]">
               <span className="text-gray-600">Perlindungan:</span>
               <span className="font-bold text-emerald-700">AKTIF</span>
+            </div>
+            <div className="flex justify-between items-center py-0.5 border-b border-[#b5c7ed]">
+              <span className="text-gray-600">Audit Logging:</span>
+              <span className="font-bold text-purple-800">RECORDING</span>
             </div>
             <div className="flex justify-between items-center py-0.5 border-b border-[#b5c7ed]">
               <span className="text-gray-600">Engine AI:</span>

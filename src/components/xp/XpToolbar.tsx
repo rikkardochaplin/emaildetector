@@ -8,7 +8,8 @@ import {
   Volume2, 
   VolumeX, 
   Sparkles,
-  FileText
+  FileText,
+  History
 } from 'lucide-react';
 import { sound } from '@/lib/sound';
 
@@ -17,6 +18,7 @@ interface XpToolbarProps {
   onClear: () => void;
   onSelectSample: (id: string) => void;
   onOpenOptions: () => void;
+  onOpenLogs: () => void;
   isScanning: boolean;
   isSoundEnabled: boolean;
   onToggleSound: () => void;
@@ -27,6 +29,7 @@ export const XpToolbar: React.FC<XpToolbarProps> = ({
   onClear,
   onSelectSample,
   onOpenOptions,
+  onOpenLogs,
   isScanning,
   isSoundEnabled,
   onToggleSound
@@ -108,6 +111,20 @@ export const XpToolbar: React.FC<XpToolbarProps> = ({
 
       <div className="h-5 w-[1px] bg-[#aca899] mx-1 ml-auto hidden sm:block" />
 
+      {/* Event Viewer Logs Button */}
+      <button
+        type="button"
+        onClick={() => {
+          sound.playClick();
+          onOpenLogs();
+        }}
+        className="xp-btn px-2.5 py-1 flex items-center gap-1 text-purple-900 font-semibold ml-auto sm:ml-0"
+        title="Buka Catatan Audit Log Pengguna (Event Viewer)"
+      >
+        <History className="w-3.5 h-3.5 text-purple-700" />
+        <span>Event Logs</span>
+      </button>
+
       {/* AI Settings */}
       <button
         type="button"
@@ -115,7 +132,7 @@ export const XpToolbar: React.FC<XpToolbarProps> = ({
           sound.playClick();
           onOpenOptions();
         }}
-        className="xp-btn px-2.5 py-1 flex items-center gap-1 text-blue-900 ml-auto sm:ml-0"
+        className="xp-btn px-2.5 py-1 flex items-center gap-1 text-blue-900"
         title="Konfigurasi AI Engine & API Key"
       >
         <Sparkles className="w-3.5 h-3.5 text-blue-600" />

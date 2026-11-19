@@ -8,6 +8,7 @@ import { XpSidebar } from '@/components/xp/XpSidebar';
 import { XpProgressBar } from '@/components/xp/XpProgressBar';
 import { XpResultCard } from '@/components/xp/XpResultCard';
 import { XpOptionsModal } from '@/components/xp/XpOptionsModal';
+import { XpEventViewer } from '@/components/xp/XpEventViewer';
 import { XpTaskbar } from '@/components/xp/XpTaskbar';
 import { SAMPLE_EMAILS } from '@/lib/samples';
 import { EmailAnalysisInput, EmailAnalysisResult, ApiConfig } from '@/types/email';
@@ -19,12 +20,20 @@ import {
   Paperclip, 
   Link2, 
   Sparkles,
-  Info
+  Info,
+  User,
+  History,
+  Building2
 } from 'lucide-react';
 
 export default function HomePage() {
   // Mode: 'structured' | 'raw'
   const [inputMode, setInputMode] = useState<'structured' | 'raw'>('structured');
+
+  // User / Operator info for Audit Logging
+  const [userName, setUserName] = useState('Staf Pamerindo');
+  const [department, setDepartment] = useState('Umum & Keamanan');
+  const [isEditingUser, setIsEditingUser] = useState(false);
 
   // Input states
   const [sender, setSender] = useState('');
@@ -41,6 +50,7 @@ export default function HomePage() {
   const [result, setResult] = useState<EmailAnalysisResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const [isEventViewerOpen, setIsEventViewerOpen] = useState(false);
   const [isSoundEnabled, setIsSoundEnabled] = useState(true);
 
   // AI Configuration (stored in localStorage)
@@ -49,17 +59,33 @@ export default function HomePage() {
     apiKey: ''
   });
 
-  // Load config from localStorage
+  // Load user & config from localStorage
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('xp_mailshield_config');
-      if (saved) {
-        setConfig(JSON.parse(saved));
+      const savedConfig = localStorage.getItem('xp_mailshield_config');
+      if (savedConfig) {
+        setConfig(JSON.parse(savedConfig));
+      }
+      const savedUser = localStorage.getItem('xp_mailshield_user');
+      if (savedUser) {
+        const parsed = JSON.parse(savedUser);
+        if (parsed.userName) setUserName(parsed.userName);
+        if (parsed.department) setDepartment(parsed.department);
       }
     } catch {
       // Ignore
     }
   }, []);
+
+  const handleSaveUser = () => {
+    sound.playClick();
+    setIsEditingUser(false);
+    try {
+      localStorage.setItem('xp_mailshield_user', JSON.stringify({ userName, department }));
+    } catch {
+      // Ignore
+    }
+  };
 
   const handleSaveConfig = (newConfig: ApiConfig) => {
     setConfig(newConfig);
@@ -128,7 +154,7 @@ export default function HomePage() {
     sound.playClick();
 
     setTimeout(() => {
-      setScanStep('2/3 Menganalisis pola kata manipulatif & taktik urgensi...');
+      setScanStep('2/3 Menganalisis pola kata manipulatif & mencatat log audit...');
     }, 700);
 
     setTimeout(() => {
@@ -145,7 +171,12 @@ export default function HomePage() {
       .map((a) => a.trim())
       .filter(Boolean);
 
-    const payload: EmailAnalysisInput & { apiKey?: string; provider?: string } = {
+    const payload: EmailAnalysisInput & { 
+      apiKey?: string; 
+      provider?: string;
+      userName: string;
+      department: string;
+    } = {
       sender,
       replyTo,
       subject,
@@ -154,7 +185,9 @@ export default function HomePage() {
       attachments,
       rawEmail: inputMode === 'raw' ? rawEmail : '',
       apiKey: config.apiKey,
-      provider: config.provider
+      provider: config.provider,
+      userName: userName.trim() || 'Staf Pamerindo',
+      department: department.trim() || 'Umum'
     };
 
     try {
@@ -198,6 +231,12 @@ export default function HomePage() {
         onSaveConfig={handleSaveConfig}
       />
 
+      {/* Event Viewer Logs Modal */}
+      <XpEventViewer
+        isOpen={isEventViewerOpen}
+        onClose={() => setIsEventViewerOpen(false)}
+      />
+
       {/* Main Window */}
       <div className="xp-window w-full max-w-5xl flex flex-col my-auto">
         {/* Title Bar */}
@@ -210,6 +249,7 @@ export default function HomePage() {
         <XpMenuBar
           onNewScan={handleClear}
           onOpenOptions={() => setIsOptionsOpen(true)}
+          onOpenLogs={() => setIsEventViewerOpen(true)}
           onOpenAbout={() => setIsOptionsOpen(true)}
           onToggleSound={handleToggleSound}
           isSoundEnabled={isSoundEnabled}
@@ -221,10 +261,74 @@ export default function HomePage() {
           onClear={handleClear}
           onSelectSample={handleSelectSample}
           onOpenOptions={() => setIsOptionsOpen(true)}
+          onOpenLogs={() => setIsEventViewerOpen(true)}
           isScanning={isScanning}
           isSoundEnabled={isSoundEnabled}
           onToggleSound={handleToggleSound}
         />
+
+        {/* Operator / User Banner for Audit Tracking */}
+        <div className="bg-[#f2efe4] border-b border-[#d8d6c8] px-3 py-1 flex items-center justify-between flex-wrap gap-2 text-[11px] select-none">
+          <div className="flex items-center gap-1.5 text-gray-700">
+            <User className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+            <span className="font-semibold text-gray-800">Operator Audit:</span>
+            {isEditingUser ? (
+              <div className="flex items-center gap-1">
+                <input
+                  type="text"
+                  value={userName}
+                  onChange={(e) => setUserName(e.target.value)}
+                  placeholder="Nama Pengguna"
+                  className="xp-input px-1.5 py-0.5 text-[11px] w-28 sm:w-36"
+                />
+                <input
+                  type="text"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  placeholder="Divisi"
+                  className="xp-input px-1.5 py-0.5 text-[11px] w-24 sm:w-28"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveUser}
+                  className="xp-btn px-2 py-0.5 font-bold text-emerald-800"
+                >
+                  Simpan
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1">
+                <strong className="text-blue-900">{userName}</strong>
+                <span className="text-gray-400">|</span>
+                <span className="flex items-center gap-0.5 text-gray-600">
+                  <Building2 className="w-3 h-3 text-gray-400" />
+                  {department}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingUser(true)}
+                  className="text-blue-700 hover:underline ml-1 text-[10px]"
+                >
+                  (Ubah)
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                setIsEventViewerOpen(true);
+              }}
+              className="text-[#002eab] hover:underline flex items-center gap-1 font-semibold text-[11px]"
+            >
+              <History className="w-3 h-3 text-purple-700" />
+              <span>Lihat Rekap Log Pengguna (Event Viewer)</span>
+            </button>
+          </div>
+        </div>
 
         {/* Body Split: Sidebar + Main Content */}
         <div className="flex flex-col md:flex-row min-h-[520px]">
@@ -232,13 +336,14 @@ export default function HomePage() {
           <XpSidebar
             onSelectSample={handleSelectSample}
             onOpenOptions={() => setIsOptionsOpen(true)}
+            onOpenLogs={() => setIsEventViewerOpen(true)}
             currentEngine={
               config.provider === 'gemini' ? 'Gemini 2.5 Flash' : 'Smart Heuristics v2.6'
             }
           />
 
           {/* Right Main Work Area */}
-          <main className="flex-1 bg-white p-3 sm:p-4 flex flex-col gap-3 overflow-y-auto max-h-[calc(100vh-140px)]">
+          <main className="flex-1 bg-white p-3 sm:p-4 flex flex-col gap-3 overflow-y-auto max-h-[calc(100vh-160px)]">
             {/* Mode Switcher Tabs */}
             <div className="flex items-center justify-between border-b border-[#7f9db9] pb-1.5 flex-wrap gap-2">
               <div className="flex items-center gap-1">
@@ -423,7 +528,9 @@ export default function HomePage() {
             <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-gray-200">
               <div className="text-[11px] text-gray-600 flex items-center gap-1.5">
                 <Info className="w-3.5 h-3.5 text-blue-600" />
-                <span>Tekan &quot;Periksa Email&quot; untuk menjalankan audit ancaman siber.</span>
+                <span>
+                  Hasil pemeriksaan akan otomatis dicatat ke dalam <strong>Event Viewer Log</strong>.
+                </span>
               </div>
 
               <button
@@ -454,7 +561,7 @@ export default function HomePage() {
           <div className="flex items-center gap-2">
             <span>Status:</span>
             <span className="font-semibold text-gray-900">
-              {isScanning ? 'Menganalisis email...' : result ? 'Pemeriksaan selesai' : 'Siap'}
+              {isScanning ? 'Menganalisis email & mencatat log...' : result ? 'Pemeriksaan selesai & tercatat di audit' : 'Siap'}
             </span>
           </div>
 
@@ -468,6 +575,7 @@ export default function HomePage() {
       {/* Retro Windows XP Taskbar */}
       <XpTaskbar
         onOpenOptions={() => setIsOptionsOpen(true)}
+        onOpenLogs={() => setIsEventViewerOpen(true)}
         onSelectSample={handleSelectSample}
         isSoundEnabled={isSoundEnabled}
         onToggleSound={handleToggleSound}

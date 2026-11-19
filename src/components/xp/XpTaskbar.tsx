@@ -10,12 +10,14 @@ import {
   Mail, 
   Power, 
   FileText,
-  UserCheck
+  UserCheck,
+  History
 } from 'lucide-react';
 import { sound } from '@/lib/sound';
 
 interface XpTaskbarProps {
   onOpenOptions: () => void;
+  onOpenLogs: () => void;
   onSelectSample: (id: string) => void;
   isSoundEnabled: boolean;
   onToggleSound: () => void;
@@ -23,6 +25,7 @@ interface XpTaskbarProps {
 
 export const XpTaskbar: React.FC<XpTaskbarProps> = ({
   onOpenOptions,
+  onOpenLogs,
   onSelectSample,
   isSoundEnabled,
   onToggleSound
@@ -64,12 +67,27 @@ export const XpTaskbar: React.FC<XpTaskbarProps> = ({
               </div>
               <div>
                 <span className="font-bold text-sm block drop-shadow">Pamerindo Security</span>
-                <span className="text-[10px] text-blue-100">Administrator</span>
+                <span className="text-[10px] text-blue-100">Administrator Console</span>
               </div>
             </div>
 
             {/* Menu Items */}
             <div className="p-2 flex flex-col gap-1 bg-[#ffffff]">
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  onOpenLogs();
+                  setStartOpen(false);
+                }}
+                className="flex items-center gap-2.5 p-1.5 hover:bg-[#316ac5] hover:text-white rounded-xs text-left text-gray-800 bg-[#f4f2ff] border border-purple-200"
+              >
+                <History className="w-4 h-4 text-purple-700" />
+                <div>
+                  <span className="font-bold block text-purple-900">Event Viewer (Audit Logs)</span>
+                  <span className="text-[10px] opacity-75">Pantau siapa saja yang memeriksa email</span>
+                </div>
+              </button>
+
               <button
                 onClick={() => {
                   sound.playClick();
@@ -174,6 +192,19 @@ export const XpTaskbar: React.FC<XpTaskbarProps> = ({
             <Shield className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
             <span className="truncate">XP MailShield Pro</span>
           </div>
+
+          {/* Event Logs Quick Pill */}
+          <button
+            type="button"
+            onClick={() => {
+              sound.playClick();
+              onOpenLogs();
+            }}
+            className="h-6 px-2 bg-gradient-to-b from-[#4a2e8c] to-[#2e1a5e] border border-[#6b47c2] rounded-xs shadow-inner hidden md:flex items-center gap-1 text-purple-200 text-[10px] font-semibold hover:brightness-110"
+          >
+            <History className="w-3 h-3 text-purple-300" />
+            <span>Audit Logs</span>
+          </button>
         </div>
 
         {/* Right: System Tray & Clock */}

@@ -6,6 +6,7 @@ import { sound } from '@/lib/sound';
 interface XpMenuBarProps {
   onNewScan?: () => void;
   onOpenOptions?: () => void;
+  onOpenLogs?: () => void;
   onOpenAbout?: () => void;
   onToggleSound?: () => void;
   isSoundEnabled?: boolean;
@@ -14,6 +15,7 @@ interface XpMenuBarProps {
 export const XpMenuBar: React.FC<XpMenuBarProps> = ({
   onNewScan,
   onOpenOptions,
+  onOpenLogs,
   onOpenAbout,
   onToggleSound,
   isSoundEnabled = true
@@ -51,6 +53,13 @@ export const XpMenuBar: React.FC<XpMenuBarProps> = ({
             >
               <span>Scan Baru</span>
               <span className="text-gray-400 text-[10px]">Ctrl+N</span>
+            </button>
+            <button
+              onClick={onOpenLogs}
+              className="w-full text-left px-4 py-1 hover:bg-[#316ac5] hover:text-white flex justify-between"
+            >
+              <span>Event Viewer Logs</span>
+              <span className="text-gray-400 text-[10px]">Ctrl+L</span>
             </button>
             <div className="border-t border-gray-200 my-1" />
             <button
@@ -103,15 +112,22 @@ export const XpMenuBar: React.FC<XpMenuBarProps> = ({
         </button>
         {openMenu === 'tools' && (
           <div
-            className="absolute left-0 top-full mt-0.5 bg-[#ffffff] border border-[#7f9db9] shadow-md py-1 z-50 min-w-[180px] text-black"
+            className="absolute left-0 top-full mt-0.5 bg-[#ffffff] border border-[#7f9db9] shadow-md py-1 z-50 min-w-[200px] text-black"
             onClick={close}
           >
+            <button
+              onClick={onOpenLogs}
+              className="w-full text-left px-4 py-1 hover:bg-[#316ac5] hover:text-white flex justify-between"
+            >
+              <span>Event Viewer (Audit Logs)...</span>
+            </button>
             <button
               onClick={onOpenOptions}
               className="w-full text-left px-4 py-1 hover:bg-[#316ac5] hover:text-white"
             >
               Konfigurasi AI Engine...
             </button>
+            <div className="border-t border-gray-200 my-1" />
             <button
               onClick={onToggleSound}
               className="w-full text-left px-4 py-1 hover:bg-[#316ac5] hover:text-white flex justify-between"
