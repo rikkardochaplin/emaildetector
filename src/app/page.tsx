@@ -1,0 +1,477 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { XpTitlebar } from '@/components/xp/XpTitlebar';
+import { XpMenuBar } from '@/components/xp/XpMenuBar';
+import { XpToolbar } from '@/components/xp/XpToolbar';
+import { XpSidebar } from '@/components/xp/XpSidebar';
+import { XpProgressBar } from '@/components/xp/XpProgressBar';
+import { XpResultCard } from '@/components/xp/XpResultCard';
+import { XpOptionsModal } from '@/components/xp/XpOptionsModal';
+import { XpTaskbar } from '@/components/xp/XpTaskbar';
+import { SAMPLE_EMAILS } from '@/lib/samples';
+import { EmailAnalysisInput, EmailAnalysisResult, ApiConfig } from '@/types/email';
+import { sound } from '@/lib/sound';
+import { 
+  Mail, 
+  Send, 
+  FileText, 
+  Paperclip, 
+  Link2, 
+  Sparkles,
+  Info
+} from 'lucide-react';
+
+export default function HomePage() {
+  // Mode: 'structured' | 'raw'
+  const [inputMode, setInputMode] = useState<'structured' | 'raw'>('structured');
+
+  // Input states
+  const [sender, setSender] = useState('');
+  const [replyTo, setReplyTo] = useState('');
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [linksText, setLinksText] = useState('');
+  const [attachmentsText, setAttachmentsText] = useState('');
+  const [rawEmail, setRawEmail] = useState('');
+
+  // App states
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanStep, setScanStep] = useState('');
+  const [result, setResult] = useState<EmailAnalysisResult | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const [isSoundEnabled, setIsSoundEnabled] = useState(true);
+
+  // AI Configuration (stored in localStorage)
+  const [config, setConfig] = useState<ApiConfig>({
+    provider: 'local',
+    apiKey: ''
+  });
+
+  // Load config from localStorage
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('xp_mailshield_config');
+      if (saved) {
+        setConfig(JSON.parse(saved));
+      }
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const handleSaveConfig = (newConfig: ApiConfig) => {
+    setConfig(newConfig);
+    try {
+      localStorage.setItem('xp_mailshield_config', JSON.stringify(newConfig));
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleToggleSound = () => {
+    const next = !isSoundEnabled;
+    setIsSoundEnabled(next);
+    sound.enabled = next;
+  };
+
+  const handleSelectSample = (sampleId: string) => {
+    const sample = SAMPLE_EMAILS.find((s) => s.id === sampleId);
+    if (!sample) return;
+
+    sound.playClick();
+    setSender(sample.sender);
+    setReplyTo(sample.replyTo || '');
+    setSubject(sample.subject);
+    setBody(sample.body);
+    setLinksText((sample.links || []).join('\n'));
+    setAttachmentsText((sample.attachments || []).join(', '));
+    setRawEmail('');
+    setInputMode('structured');
+    setResult(null);
+    setErrorMsg(null);
+  };
+
+  const handleClear = () => {
+    sound.playClick();
+    setSender('');
+    setReplyTo('');
+    setSubject('');
+    setBody('');
+    setLinksText('');
+    setAttachmentsText('');
+    setRawEmail('');
+    setResult(null);
+    setErrorMsg(null);
+  };
+
+  const handleScan = async () => {
+    // Basic validation
+    if (inputMode === 'structured' && !body.trim() && !subject.trim() && !sender.trim()) {
+      sound.playError();
+      setErrorMsg('Mohon isi minimal salah satu kolom (Pengirim, Subjek, atau Isi Pesan) untuk diperiksa.');
+      return;
+    }
+    if (inputMode === 'raw' && !rawEmail.trim()) {
+      sound.playError();
+      setErrorMsg('Mohon tempelkan teks email mentah (headers/body) sebelum memulai scan.');
+      return;
+    }
+
+    setErrorMsg(null);
+    setIsScanning(true);
+    setResult(null);
+
+    // Simulate animated XP scanning stages
+    setScanStep('1/3 Memeriksa integritas header & domain pengirim...');
+    sound.playClick();
+
+    setTimeout(() => {
+      setScanStep('2/3 Menganalisis pola kata manipulatif & taktik urgensi...');
+    }, 700);
+
+    setTimeout(() => {
+      setScanStep('3/3 Menilai risiko tautan URL dan muatan lampiran dengan AI...');
+    }, 1400);
+
+    const links = linksText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const attachments = attachmentsText
+      .split(',')
+      .map((a) => a.trim())
+      .filter(Boolean);
+
+    const payload: EmailAnalysisInput & { apiKey?: string; provider?: string } = {
+      sender,
+      replyTo,
+      subject,
+      body,
+      links,
+      attachments,
+      rawEmail: inputMode === 'raw' ? rawEmail : '',
+      apiKey: config.apiKey,
+      provider: config.provider
+    };
+
+    try {
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        throw new Error('Gagal menghubungi server analisis.');
+      }
+
+      const data: EmailAnalysisResult = await response.json();
+      
+      // Delay slightly for nostalgic scanning feel
+      setTimeout(() => {
+        setIsScanning(false);
+        setResult(data);
+        if (data.threatLevel === 'dangerous') {
+          sound.playError();
+        } else {
+          sound.playScanSuccess();
+        }
+      }, 1600);
+    } catch (err: unknown) {
+      console.error(err);
+      setIsScanning(false);
+      sound.playError();
+      setErrorMsg('Terjadi kesalahan saat melakukan analisis. Silakan periksa koneksi atau coba lagi.');
+    }
+  };
+
+  return (
+    <div className="min-h-screen pb-12 flex flex-col items-center justify-start p-2 sm:p-4 text-xs">
+      {/* Options Dialog Modal */}
+      <XpOptionsModal
+        isOpen={isOptionsOpen}
+        onClose={() => setIsOptionsOpen(false)}
+        config={config}
+        onSaveConfig={handleSaveConfig}
+      />
+
+      {/* Main Window */}
+      <div className="xp-window w-full max-w-5xl flex flex-col my-auto">
+        {/* Title Bar */}
+        <XpTitlebar
+          title="XP MailShield Pro 2006 - [AI Phishing, Spam & Malware Inspector]"
+          onClose={() => alert('Jendela ditutup. Silakan muat ulang halaman untuk membuka kembali.')}
+        />
+
+        {/* Menu Bar */}
+        <XpMenuBar
+          onNewScan={handleClear}
+          onOpenOptions={() => setIsOptionsOpen(true)}
+          onOpenAbout={() => setIsOptionsOpen(true)}
+          onToggleSound={handleToggleSound}
+          isSoundEnabled={isSoundEnabled}
+        />
+
+        {/* Toolbar */}
+        <XpToolbar
+          onScan={handleScan}
+          onClear={handleClear}
+          onSelectSample={handleSelectSample}
+          onOpenOptions={() => setIsOptionsOpen(true)}
+          isScanning={isScanning}
+          isSoundEnabled={isSoundEnabled}
+          onToggleSound={handleToggleSound}
+        />
+
+        {/* Body Split: Sidebar + Main Content */}
+        <div className="flex flex-col md:flex-row min-h-[520px]">
+          {/* Left Explorer Sidebar */}
+          <XpSidebar
+            onSelectSample={handleSelectSample}
+            onOpenOptions={() => setIsOptionsOpen(true)}
+            currentEngine={
+              config.provider === 'gemini' ? 'Gemini 2.5 Flash' : 'Smart Heuristics v2.6'
+            }
+          />
+
+          {/* Right Main Work Area */}
+          <main className="flex-1 bg-white p-3 sm:p-4 flex flex-col gap-3 overflow-y-auto max-h-[calc(100vh-140px)]">
+            {/* Mode Switcher Tabs */}
+            <div className="flex items-center justify-between border-b border-[#7f9db9] pb-1.5 flex-wrap gap-2">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playClick();
+                    setInputMode('structured');
+                  }}
+                  className={`px-3 py-1 text-xs font-semibold rounded-t-xs border-t border-l border-r ${
+                    inputMode === 'structured'
+                      ? 'bg-white border-[#7f9db9] text-blue-900 shadow-xs'
+                      : 'bg-[#ece9d8] border-[#b0af9f] text-gray-700 hover:bg-[#f4f2e9]'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-blue-600" />
+                    Formulir Standar
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playClick();
+                    setInputMode('raw');
+                  }}
+                  className={`px-3 py-1 text-xs font-semibold rounded-t-xs border-t border-l border-r ${
+                    inputMode === 'raw'
+                      ? 'bg-white border-[#7f9db9] text-blue-900 shadow-xs'
+                      : 'bg-[#ece9d8] border-[#b0af9f] text-gray-700 hover:bg-[#f4f2e9]'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-orange-600" />
+                    Raw Email / Header EML
+                  </span>
+                </button>
+              </div>
+
+              {/* Engine Badge */}
+              <div className="flex items-center gap-1.5 text-[11px] text-gray-600 bg-[#f5f4eb] px-2 py-0.5 border border-[#d8d6c8] rounded-xs">
+                <Sparkles className="w-3 h-3 text-blue-600" />
+                <span>Mesin Aktif:</span>
+                <strong className="text-blue-900">
+                  {config.provider === 'gemini' ? 'Gemini AI' : 'Smart Heuristics'}
+                </strong>
+              </div>
+            </div>
+
+            {/* Error Banner */}
+            {errorMsg && (
+              <div className="p-2.5 bg-red-50 border border-red-500 text-red-800 rounded-xs flex items-center justify-between gap-2">
+                <span>{errorMsg}</span>
+                <button
+                  onClick={() => setErrorMsg(null)}
+                  className="font-bold text-red-700 hover:text-red-900"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {/* Structured Form Input */}
+            {inputMode === 'structured' && (
+              <div className="flex flex-col gap-2.5">
+                {/* Row 1: Sender & Reply-To */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-semibold text-gray-800 block mb-1 flex items-center justify-between">
+                      <span>Dari (Sender Email):</span>
+                      <span className="text-[10px] text-gray-500 font-normal">Contoh: nama@domain.com</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="contoh: Bank Mandiri <security@mandiri-verify-portal.tk>"
+                      value={sender}
+                      onChange={(e) => setSender(e.target.value)}
+                      className="xp-input w-full p-1.5"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-gray-800 block mb-1 flex items-center justify-between">
+                      <span>Balasan (Reply-To):</span>
+                      <span className="text-[10px] text-gray-500 font-normal">Opsional</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="contoh: hacker-collect@yopmail.com"
+                      value={replyTo}
+                      onChange={(e) => setReplyTo(e.target.value)}
+                      className="xp-input w-full p-1.5"
+                    />
+                  </div>
+                </div>
+
+                {/* Row 2: Subject */}
+                <div>
+                  <label className="font-semibold text-gray-800 block mb-1">
+                    Subjek Email:
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="contoh: URGENT: Akun Anda Akan Diblokir Dalam 24 Jam"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    className="xp-input w-full p-1.5 font-medium"
+                  />
+                </div>
+
+                {/* Row 3: Body Content */}
+                <div>
+                  <label className="font-semibold text-gray-800 block mb-1 flex items-center justify-between">
+                    <span>Isi Pesan Email:</span>
+                    <span className="text-[10px] text-gray-500 font-normal">Teks email lengkap</span>
+                  </label>
+                  <textarea
+                    rows={6}
+                    placeholder="Tempelkan isi lengkap pesan email di sini..."
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                    className="xp-input w-full p-2 leading-relaxed resize-y"
+                  />
+                </div>
+
+                {/* Row 4: Links & Attachments */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-semibold text-gray-800 block mb-1 flex items-center gap-1">
+                      <Link2 className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Tautan / URL Terdeteksi:</span>
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder="https://link-mencurigakan.online/login (satu URL per baris)"
+                      value={linksText}
+                      onChange={(e) => setLinksText(e.target.value)}
+                      className="xp-input w-full p-1.5 font-mono text-[11px] resize-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-gray-800 block mb-1 flex items-center gap-1">
+                      <Paperclip className="w-3.5 h-3.5 text-orange-600" />
+                      <span>Nama Lampiran File (Attachments):</span>
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder="Invoice_892.pdf.exe, Document.iso (pisahkan dengan koma)"
+                      value={attachmentsText}
+                      onChange={(e) => setAttachmentsText(e.target.value)}
+                      className="xp-input w-full p-1.5 font-mono text-[11px] resize-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Raw Email Mode */}
+            {inputMode === 'raw' && (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between text-gray-700">
+                  <label className="font-semibold">
+                    Tempelkan Pesan Email Mentah (Headers + Body):
+                  </label>
+                  <span className="text-[11px] text-gray-500">
+                    Sistem otomatis mengekstrak From, Subject, URL & Lampiran.
+                  </span>
+                </div>
+                <textarea
+                  rows={12}
+                  placeholder={`From: alert@suspicious-bank.com\nReply-To: unknown@mail.com\nSubject: Urgent Notification\n\nIsi email di sini...`}
+                  value={rawEmail}
+                  onChange={(e) => setRawEmail(e.target.value)}
+                  className="xp-input w-full p-2 font-mono text-[11px] leading-relaxed resize-y"
+                />
+              </div>
+            )}
+
+            {/* Primary Action Button */}
+            <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-gray-200">
+              <div className="text-[11px] text-gray-600 flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-blue-600" />
+                <span>Tekan &quot;Periksa Email&quot; untuk menjalankan audit ancaman siber.</span>
+              </div>
+
+              <button
+                type="button"
+                disabled={isScanning}
+                onClick={handleScan}
+                className="xp-btn xp-btn-primary px-5 py-1.5 flex items-center gap-2 font-bold text-sm text-[#002eab] disabled:opacity-50 ml-auto"
+              >
+                <Send className="w-4 h-4 text-emerald-700" />
+                <span>{isScanning ? 'Memproses Audit...' : 'Periksa Email Sekarang'}</span>
+              </button>
+            </div>
+
+            {/* Scanning Progress Bar */}
+            {isScanning && <XpProgressBar label={scanStep} />}
+
+            {/* Results Display */}
+            {result && !isScanning && (
+              <div className="mt-2 pt-2 border-t-2 border-[#7f9db9]">
+                <XpResultCard result={result} />
+              </div>
+            )}
+          </main>
+        </div>
+
+        {/* Windows XP Status Bar */}
+        <div className="bg-[#ece9d8] border-t border-[#9c9a91] px-2 py-1 flex items-center justify-between text-[11px] text-gray-700 select-none">
+          <div className="flex items-center gap-2">
+            <span>Status:</span>
+            <span className="font-semibold text-gray-900">
+              {isScanning ? 'Menganalisis email...' : result ? 'Pemeriksaan selesai' : 'Siap'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:inline">Zona Keamanan:</span>
+            <span className="font-bold text-blue-900">Restricted / Protected Mode</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Retro Windows XP Taskbar */}
+      <XpTaskbar
+        onOpenOptions={() => setIsOptionsOpen(true)}
+        onSelectSample={handleSelectSample}
+        isSoundEnabled={isSoundEnabled}
+        onToggleSound={handleToggleSound}
+      />
+    </div>
+  );
+}

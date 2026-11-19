@@ -1,0 +1,178 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --xp-bg: #3a6ea5;
+    --xp-surface: #ece9d8;
+    --xp-surface-light: #f5f4eb;
+    --xp-border-dark: #7f9db9;
+    --xp-blue-dark: #0055eb;
+    --xp-blue-light: #288eff;
+  }
+
+  body {
+    background-color: #245edb;
+    background-image: 
+      radial-gradient(circle at 50% 100%, #6db33f 0%, #4b9220 20%, transparent 40%),
+      linear-gradient(180deg, #1b5fc9 0%, #4994f3 35%, #8cb9f7 65%, #c8ddf7 85%, #599f2b 90%, #408518 100%);
+    background-attachment: fixed;
+    background-size: cover;
+    font-family: Tahoma, "Segoe UI", Arial, sans-serif;
+    color: #000000;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  input, textarea, select, button {
+    font-family: Tahoma, "Segoe UI", Arial, sans-serif;
+    user-select: text;
+  }
+}
+
+/* XP Luna Window Styling */
+.xp-window {
+  background-color: #ece9d8;
+  border: 3px solid #0055eb;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+  box-shadow: 2px 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.xp-titlebar {
+  background: linear-gradient(180deg, #0058ee 0%, #3593ff 8%, #288eff 40%, #0055eb 88%, #003dd7 93%, #002eab 100%);
+  color: white;
+  text-shadow: 1px 1px 1px #001e73;
+}
+
+/* Classic XP Bevel Button */
+.xp-btn {
+  background: linear-gradient(180deg, #ffffff 0%, #ece9d8 15%, #dfded0 85%, #cccccc 100%);
+  border: 1px solid #003c74;
+  border-radius: 3px;
+  box-shadow: inset 1px 1px 0px #ffffff, inset -1px -1px 0px #b0af9f;
+  color: #000000;
+  cursor: pointer;
+  transition: all 0.05s ease-in-out;
+}
+
+.xp-btn:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #fbe49f 15%, #f7c95e 85%, #e19d1f 100%);
+  border-color: #e5a01a;
+  box-shadow: inset 1px 1px 0px #ffffff, inset -1px -1px 0px #f5a623;
+}
+
+.xp-btn:active, .xp-btn-active {
+  background: linear-gradient(180deg, #d3d1c0 0%, #cac8b6 100%);
+  box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.xp-btn-primary {
+  background: linear-gradient(180deg, #fefefe 0%, #d4e7f8 20%, #a4cff2 80%, #7dbbf0 100%);
+  border: 1px solid #1c528f;
+  font-weight: bold;
+}
+
+.xp-btn-primary:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #ffd978 20%, #ffc030 80%, #f29c05 100%);
+  border-color: #b56b00;
+}
+
+/* Inset input field */
+.xp-input {
+  background-color: #ffffff;
+  border: 1px solid #7f9db9;
+  border-radius: 2px;
+  box-shadow: inset 1px 1px 1px rgba(0, 0, 0, 0.15);
+  font-size: 12px;
+  color: #000000;
+}
+
+.xp-input:focus {
+  outline: 1px solid #1c528f;
+  border-color: #1c528f;
+}
+
+/* XP Groupbox / Inset Panel */
+.xp-groupbox {
+  border: 1px solid #d0cfbf;
+  border-radius: 4px;
+  padding: 8px 12px;
+  margin-top: 8px;
+  position: relative;
+  background-color: #fbfbf8;
+}
+
+.xp-groupbox-legend {
+  font-weight: bold;
+  font-size: 11px;
+  color: #0c3276;
+  padding: 0 4px;
+  background-color: #fbfbf8;
+}
+
+/* XP Taskbar */
+.xp-taskbar {
+  background: linear-gradient(180deg, #1f2f86 0%, #3158cf 4%, #3860d8 8%, #2449b8 16%, #1938a1 60%, #173294 85%, #1938a1 100%);
+  border-top: 1px solid #4a75e6;
+  box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.xp-start-btn {
+  background: linear-gradient(180deg, #388e3c 0%, #5cb85c 12%, #449d44 45%, #398439 88%, #255625 100%);
+  border: 1px solid #1e4620;
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+  box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.5), 1px 1px 3px rgba(0, 0, 0, 0.5);
+  text-shadow: 1px 1px 2px #0a290c;
+}
+
+.xp-start-btn:hover {
+  background: linear-gradient(180deg, #4cae4c 0%, #6ec06e 12%, #54a954 45%, #419641 88%, #2b642b 100%);
+}
+
+/* XP Progress Bar */
+@keyframes xp-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+.xp-progress-bar-track {
+  background: #ffffff;
+  border: 1px solid #7f9db9;
+  border-radius: 2px;
+  position: relative;
+  overflow: hidden;
+  height: 18px;
+}
+
+.xp-progress-chunk {
+  width: 25%;
+  height: 100%;
+  background: linear-gradient(180deg, #8fe05f 0%, #5cb82f 50%, #449620 100%);
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.7);
+  animation: xp-progress 1.5s infinite linear;
+}
+
+/* Custom Scrollbar XP Style */
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+
+::-webkit-scrollbar-track {
+  background: #ece9d8;
+  border: 1px solid #d4d0c8;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #ffffff 0%, #ece9d8 15%, #dfded0 85%, #cccccc 100%);
+  border: 1px solid #808080;
+  box-shadow: inset 1px 1px 0px #ffffff;
+}
