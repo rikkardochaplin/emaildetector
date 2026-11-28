@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { inspectRequestSecurity, logSecurityEvent } from '@/lib/security-logger';
 
 interface GeminiModelItem {
   name: string;
@@ -9,6 +10,22 @@ interface GeminiModelItem {
 
 export async function POST(req: NextRequest) {
   try {
+    const inspection = inspectRequestSecurity(req);
+    if (inspection.isThreat) {
+      logSecurityEvent(req, {
+        eventType: 'intrusion',
+        userName: 'API Client',
+        department: 'Eksternal',
+        subject: '[INTRUSI] Aktivitas mencurigakan pada /api/test-key',
+        sender: '/api/test-key',
+        threatLevel: inspection.threatLevel,
+        threatScore: inspection.threatScore,
+        path: '/api/test-key',
+        reason: inspection.reasons.join(' | '),
+        analyzedWith: 'DetectorLantra Intrusion Guard'
+      });
+    }
+
     const body = await req.json().catch(() => ({}));
     const key = (body.apiKey && typeof body.apiKey === 'string' && body.apiKey.trim())
       ? body.apiKey.trim()
@@ -18,11 +35,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ valid: false, error: 'Kunci API kosong dan belum dikonfigurasi di server.' }, { status: 400 });
     }
 
-    // 1. Query Google AI Studio ModelService.ListModels
-    const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${key}`;
+    // 1. Query Google AI Studio ModelService.ListModels via header (avoid key in URL query string)
+    const listUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
     const listRes = await fetch(listUrl, {
       method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key
+      },
       cache: 'no-store'
     });
 
@@ -71,10 +91,13 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Perform a test ping generation with chosenModel
-    const testGenUrl = `https://generativelanguage.googleapis.com/v1beta/models/${chosenModel}:generateContent?key=${key}`;
+    const testGenUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(chosenModel)}:generateContent`;
     const genRes = await fetch(testGenUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key
+      },
       body: JSON.stringify({
         contents: [{ parts: [{ text: 'Balas hanya dengan kata: OK' }] }]
       }),

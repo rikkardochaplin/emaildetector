@@ -13,7 +13,9 @@ import {
   Info, 
   User, 
   FileText,
-  ShieldAlert
+  ShieldAlert,
+  Lock,
+  KeyRound
 } from 'lucide-react';
 import { sound } from '@/lib/sound';
 
@@ -29,16 +31,47 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
   const [filterEventType, setFilterEventType] = useState<'all' | 'scan' | 'access' | 'intrusion'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLog, setSelectedLog] = useState<ScanLogEntry | null>(null);
+  const [adminPin, setAdminPin] = useState('');
+  const [serverAuthState, setServerAuthState] = useState<'unlocked' | 'locked' | 'unconfigured'>('unlocked');
+  const [authError, setAuthError] = useState<string | null>(null);
 
-  const fetchLogs = async () => {
+  const getSavedPin = () => {
+    try {
+      return adminPin || sessionStorage.getItem('detectorlantra_admin_pin') || '';
+    } catch {
+      return adminPin;
+    }
+  };
+
+  const fetchLogs = async (pinOverride?: string) => {
     setIsLoading(true);
+    setAuthError(null);
+    const activePin = pinOverride !== undefined ? pinOverride : getSavedPin();
     try {
       let serverLogs: ScanLogEntry[] = [];
       try {
-        const res = await fetch('/api/logs');
+        const res = await fetch('/api/logs', {
+          headers: activePin ? { 'x-admin-pin': activePin } : undefined
+        });
         if (res.ok) {
           const data = await res.json();
           serverLogs = data.logs || [];
+          setServerAuthState('unlocked');
+          if (activePin) {
+            try {
+              sessionStorage.setItem('detectorlantra_admin_pin', activePin);
+            } catch {
+              // ignore
+            }
+          }
+        } else if (res.status === 401) {
+          setServerAuthState('locked');
+          const errData = await res.json().catch(() => ({}));
+          if (activePin) {
+            setAuthError(errData.error || 'Admin PIN salah.');
+          }
+        } else if (res.status === 403) {
+          setServerAuthState('unconfigured');
         }
       } catch {
         // serverless offline fallback
@@ -87,8 +120,16 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
   const handleClear = async () => {
     if (!confirm('Apakah Anda yakin ingin menghapus semua riwayat log audit ini?')) return;
     sound.playClick();
+    const activePin = getSavedPin();
     try {
-      await fetch('/api/logs', { method: 'DELETE' });
+      const res = await fetch('/api/logs', {
+        method: 'DELETE',
+        headers: activePin ? { 'x-admin-pin': activePin } : undefined
+      });
+      if (res.status === 401) {
+        setServerAuthState('locked');
+        setAuthError('Masukkan Admin PIN untuk ikut menghapus log di server.');
+      }
     } catch {
       // ignore
     }
@@ -256,6 +297,51 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
             </select>
           </div>
         </div>
+
+        {/* Admin Server Log Lock Banner */}
+        {serverAuthState === 'locked' && (
+          <div className="bg-amber-50 border-b border-amber-300 px-2.5 py-1.5 flex items-center justify-between flex-wrap gap-2 text-[11px]">
+            <div className="flex items-center gap-1.5 text-amber-900">
+              <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+              <span>
+                <strong>Log Server Terkunci:</strong> Menampilkan log browser lokal saja. Masukkan Admin PIN untuk membuka log server terpusat.
+              </span>
+              {authError && <span className="text-red-700 font-semibold">({authError})</span>}
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sound.playClick();
+                fetchLogs(adminPin);
+              }}
+              className="flex items-center gap-1"
+            >
+              <input
+                type="password"
+                placeholder="Admin PIN..."
+                value={adminPin}
+                onChange={(e) => setAdminPin(e.target.value)}
+                className="xp-input px-1.5 py-0.5 text-[11px] w-28"
+              />
+              <button
+                type="submit"
+                className="xp-btn px-2 py-0.5 flex items-center gap-1 text-[11px] font-semibold text-blue-900"
+              >
+                <KeyRound className="w-3 h-3" />
+                <span>Buka</span>
+              </button>
+            </form>
+          </div>
+        )}
+
+        {serverAuthState === 'unconfigured' && (
+          <div className="bg-blue-50 border-b border-blue-200 px-2.5 py-1 flex items-center gap-1.5 text-[10px] text-blue-900">
+            <Lock className="w-3 h-3 text-blue-700 shrink-0" />
+            <span>
+              Endpoint <code>/api/logs</code> diproteksi otomatis. Tambahkan env <code>ADMIN_AUDIT_PIN</code> di Vercel untuk membuka log server terpusat dari UI ini.
+            </span>
+          </div>
+        )}
 
         {/* Table & Details Split Pane */}
         <div className="flex-1 flex flex-col overflow-hidden bg-white">

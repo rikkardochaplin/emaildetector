@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import crypto from 'crypto';
 import { addLog } from '@/lib/logs-store';
 import { ThreatLevel } from '@/types/email';
 import { LogEventType, ScanLogEntry } from '@/types/log';
@@ -147,3 +148,41 @@ export function logSecurityEvent(
 
   return entry;
 }
+
+export type AdminAuthResult =
+  | { authorized: true }
+  | { authorized: false; reason: 'not_configured' | 'missing' | 'invalid' };
+
+/**
+ * Verifies admin authorization for sensitive audit endpoints using ADMIN_AUDIT_PIN.
+ */
+export function verifyAdminAccess(req: NextRequest): AdminAuthResult {
+  const configuredPin = (process.env.ADMIN_AUDIT_PIN || '').trim();
+  if (!configuredPin) {
+    return { authorized: false, reason: 'not_configured' };
+  }
+
+  const headerPin = req.headers.get('x-admin-pin')?.trim() || '';
+  const authHeader = req.headers.get('authorization')?.trim() || '';
+  const bearerPin = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
+  const providedPin = headerPin || bearerPin;
+
+  if (!providedPin) {
+    return { authorized: false, reason: 'missing' };
+  }
+
+  const expectedBuf = Buffer.from(configuredPin, 'utf8');
+  const providedBuf = Buffer.from(providedPin, 'utf8');
+  if (expectedBuf.length !== providedBuf.length) {
+    return { authorized: false, reason: 'invalid' };
+  }
+
+  if (!crypto.timingSafeEqual(expectedBuf, providedBuf)) {
+    return { authorized: false, reason: 'invalid' };
+  }
+
+  return { authorized: true };
+}
+

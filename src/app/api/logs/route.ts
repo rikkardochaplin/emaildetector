@@ -1,6 +1,45 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getLogs, addLog, clearLogs } from '@/lib/logs-store';
-import { inspectRequestSecurity, logSecurityEvent } from '@/lib/security-logger';
+import {
+  inspectRequestSecurity,
+  logSecurityEvent,
+  verifyAdminAccess
+} from '@/lib/security-logger';
+
+function handleUnauthorized(req: NextRequest, method: string, reason: 'not_configured' | 'missing' | 'invalid') {
+  if (reason === 'invalid' || method !== 'GET') {
+    logSecurityEvent(req, {
+      eventType: 'intrusion',
+      userName: 'Unauthorized Client',
+      department: 'Eksternal',
+      subject: `[INTRUSI] Percobaan ${method} /api/logs (${reason})`,
+      sender: '/api/logs',
+      threatLevel: reason === 'invalid' ? 'dangerous' : 'suspicious',
+      threatScore: reason === 'invalid' ? 85 : 55,
+      path: '/api/logs',
+      reason: `Akses ditolak ke ${method} /api/logs (${reason})`,
+      analyzedWith: 'DetectorLantra Admin Guard'
+    });
+  }
+
+  if (reason === 'not_configured') {
+    return NextResponse.json(
+      {
+        error: 'ADMIN_AUDIT_PIN belum dikonfigurasi di server.',
+        code: 'ADMIN_PIN_NOT_CONFIGURED'
+      },
+      { status: 403 }
+    );
+  }
+
+  return NextResponse.json(
+    {
+      error: reason === 'invalid' ? 'Admin PIN salah.' : 'Admin PIN diperlukan.',
+      code: reason === 'invalid' ? 'INVALID_ADMIN_PIN' : 'ADMIN_PIN_REQUIRED'
+    },
+    { status: 401 }
+  );
+}
 
 export async function GET(req: NextRequest) {
   const inspection = inspectRequestSecurity(req);
@@ -18,6 +57,11 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  const auth = verifyAdminAccess(req);
+  if (!auth.authorized) {
+    return handleUnauthorized(req, 'GET', auth.reason);
+  }
+
   const logs = getLogs();
   return NextResponse.json({
     total: logs.length,
@@ -26,6 +70,11 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = verifyAdminAccess(req);
+  if (!auth.authorized) {
+    return handleUnauthorized(req, 'POST', auth.reason);
+  }
+
   try {
     const body = await req.json();
     const newEntry = addLog({
@@ -50,17 +99,22 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const auth = verifyAdminAccess(req);
+  if (!auth.authorized) {
+    return handleUnauthorized(req, 'DELETE', auth.reason);
+  }
+
   clearLogs();
   logSecurityEvent(req, {
     eventType: 'access',
-    userName: 'Operator',
+    userName: 'Admin Operator',
     department: 'Audit',
-    subject: '[AUDIT] Riwayat log dibersihkan melalui /api/logs',
+    subject: '[AUDIT] Riwayat log dibersihkan oleh admin terautentikasi',
     sender: '/api/logs',
     threatLevel: 'suspicious',
     threatScore: 40,
     path: '/api/logs',
-    reason: 'Penghapusan log audit dilakukan'
+    reason: 'Penghapusan log audit dilakukan oleh admin valid'
   });
   return NextResponse.json({ success: true, message: 'Semua log berhasil dibersihkan.' });
 }

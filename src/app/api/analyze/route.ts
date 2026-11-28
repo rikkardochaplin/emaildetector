@@ -125,6 +125,7 @@ export async function POST(req: NextRequest) {
 
     // Record Log Entry
     const logEntry = addLog({
+      eventType: 'scan',
       userName: data.userName || 'Staf Pamerindo',
       department: data.department || 'Operasional',
       emailSubject: input.subject || '(Tanpa Subjek)',
@@ -153,7 +154,10 @@ export async function POST(req: NextRequest) {
 
 async function getAvailableModels(apiKey: string): Promise<string[]> {
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+      headers: {
+        'x-goog-api-key': apiKey
+      },
       cache: 'no-store'
     });
     if (res.ok) {
@@ -199,9 +203,13 @@ PENTING: Balas HANYA dengan JSON valid yang sesuai struktur tersebut. Jangan tam
 
   // Dynamically discover supported models for this specific API key
   const discoveredModels = await getAvailableModels(apiKey);
-  
+  const safePreferredModel =
+    preferredModel && /^[a-zA-Z0-9._-]+$/.test(preferredModel.trim())
+      ? preferredModel.trim()
+      : undefined;
+
   const fallbackList = [
-    preferredModel,
+    safePreferredModel,
     'gemini-2.5-flash',
     'gemini-2.0-flash',
     'gemini-flash-latest',
@@ -217,10 +225,13 @@ PENTING: Balas HANYA dengan JSON valid yang sesuai struktur tersebut. Jangan tam
 
   for (const model of modelsToTry) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
