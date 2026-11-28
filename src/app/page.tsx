@@ -287,7 +287,7 @@ export default function HomePage() {
       <div className="xp-window w-full max-w-5xl flex flex-col my-auto">
         {/* Title Bar */}
         <XpTitlebar
-          title="XP MailShield Pro 2006 - [AI Phishing, Spam & Malware Inspector]"
+          title="DetectorLantra - [AI Phishing, Spam & Malware Inspector]"
           onClose={() => alert('Jendela ditutup. Silakan muat ulang halaman untuk membuka kembali.')}
         />
 

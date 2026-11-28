@@ -26,7 +26,7 @@ export const XpTitlebar: React.FC<XpTitlebarProps> = ({
         </div>
         <span className="font-bold text-xs tracking-wide text-white truncate drop-shadow">
           <span className="hidden sm:inline">{title}</span>
-          <span className="sm:hidden truncate">XP MailShield Pro 2006</span>
+          <span className="sm:hidden truncate">DetectorLantra</span>
         </span>
       </div>
 

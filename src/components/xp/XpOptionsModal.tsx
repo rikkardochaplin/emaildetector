@@ -329,7 +329,7 @@ export const XpOptionsModal: React.FC<XpOptionsModalProps> = ({
                 XP
               </div>
               <div>
-                <h4 className="font-bold text-sm text-gray-900">XP MailShield Pro 2006</h4>
+                <h4 className="font-bold text-sm text-gray-900">DetectorLantra</h4>
                 <p className="text-[11px] text-gray-600">AI Phishing & Threat Analyzer Edition</p>
                 <p className="text-[10px] text-gray-400 mt-1">Versi 2.6.6 (Build 2600.model_discovery)</p>
               </div>

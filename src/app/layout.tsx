@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'XP MailShield 2006 - AI Phishing, Spam & Malware Inspector',
+  title: 'DetectorLantra - AI Phishing, Spam & Malware Inspector',
   description: 'Deteksi email phishing, spam, dan malware bertenaga AI dengan tampilan retro Windows XP yang responsif.',
   icons: {
     icon: '/favicon.ico',

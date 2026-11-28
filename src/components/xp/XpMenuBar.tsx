@@ -159,7 +159,7 @@ export const XpMenuBar: React.FC<XpMenuBarProps> = ({
               onClick={onOpenAbout}
               className="w-full text-left px-4 py-1 hover:bg-[#316ac5] hover:text-white"
             >
-              Tentang XP MailShield...
+              Tentang DetectorLantra...
             </button>
           </div>
         )}

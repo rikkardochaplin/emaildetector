@@ -57,7 +57,7 @@ export const XpResultCard: React.FC<XpResultCardProps> = ({ result }) => {
 
   const copyReport = () => {
     sound.playClick();
-    const reportText = `[LAPORAN KEAMANAN EMAIL - XP MAILSHIELD]
+    const reportText = `[LAPORAN KEAMANAN EMAIL - DETECTORLANTRA]
 Status: ${result.threatLevel.toUpperCase()} (Skor: ${result.threatScore}/100)
 Waktu: ${new Date(result.timestamp).toLocaleString('id-ID')}
 Engine: ${result.analyzedWith}

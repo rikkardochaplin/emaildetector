@@ -1,4 +1,4 @@
-# 🛡️ XP MailShield Pro 2006
+# 🛡️ DetectorLantra
 > **AI-Powered Email Phishing, Spam & Malware Inspector with Windows XP Luna Retro Aesthetic**
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.4.6-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
@@ -7,7 +7,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
 [![Vercel Ready](https://img.shields.io/badge/Vercel-Deployed-000000?style=for-the-badge&logo=vercel)](https://vercel.com/)
 
-**XP MailShield Pro 2006** adalah aplikasi audit keamanan email modern berbasis kecerdasan buatan (AI) yang dibalut dalam estetika nostalgia klasik **Windows XP Luna Blue**. Dirancang khusus untuk membantu karyawan, tim operasional, dan pengguna korporat mendeteksi indikasi email berbahaya (**Phishing**, **Malware payload**, **CEO Whaling/BEC**, dan **Spam**) secara mendalam sebelum membahayakan aset digital organisasi.
+**DetectorLantra** adalah aplikasi audit keamanan email modern berbasis kecerdasan buatan (AI) yang dibalut dalam estetika nostalgia klasik **Windows XP Luna Blue**. Dirancang khusus untuk membantu karyawan, tim operasional, dan pengguna korporat mendeteksi indikasi email berbahaya (**Phishing**, **Malware payload**, **CEO Whaling/BEC**, dan **Spam**) secara mendalam sebelum membahayakan aset digital organisasi.
 
 ---
 
@@ -61,8 +61,8 @@ Tersedia contoh email realistis di toolbar atas untuk pengujian instan:
 ### Langkah Instalasi
 1. Clone repository ini:
    ```bash
-   git clone https://github.com/USERNAME/email-check-xp.git
-   cd email-check-xp
+   git clone https://github.com/USERNAME/detectorlantra.git
+   cd detectorlantra
    ```
 
 2. Pasang dependensi:

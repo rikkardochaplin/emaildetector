@@ -141,7 +141,7 @@ export const XpTaskbar: React.FC<XpTaskbarProps> = ({
               <button
                 onClick={() => {
                   sound.playNotification();
-                  alert('Sistem XP MailShield tetap siap siaga menjaga keamanan email Anda!');
+                  alert('Sistem DetectorLantra tetap siap siaga menjaga keamanan email Anda!');
                   setStartOpen(false);
                 }}
                 className="xp-btn px-2.5 py-1 flex items-center gap-1 font-semibold text-[11px] text-gray-800"
@@ -190,7 +190,7 @@ export const XpTaskbar: React.FC<XpTaskbarProps> = ({
           {/* Active Window Button */}
           <div className="h-6 px-2.5 bg-gradient-to-b from-[#1b5fc9] to-[#0c3c8c] border border-[#002eab] rounded-xs shadow-inner flex items-center gap-1.5 text-white text-[11px] font-semibold max-w-[160px] sm:max-w-xs truncate">
             <Shield className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
-            <span className="truncate">XP MailShield Pro</span>
+            <span className="truncate">DetectorLantra</span>
           </div>
 
           {/* Event Logs Quick Pill */}
