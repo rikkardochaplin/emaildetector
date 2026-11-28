@@ -94,6 +94,42 @@ export default function HomePage() {
         }
       })
       .catch(() => {});
+
+    // Record visitor access once per browser session
+    try {
+      if (!sessionStorage.getItem('detectorlantra_session_logged')) {
+        sessionStorage.setItem('detectorlantra_session_logged', '1');
+        let currentName = 'Staf Pamerindo';
+        let currentDept = 'Umum & Keamanan';
+        const savedUser = localStorage.getItem('xp_mailshield_user');
+        if (savedUser) {
+          const parsed = JSON.parse(savedUser);
+          if (parsed.userName) currentName = parsed.userName;
+          if (parsed.department) currentDept = parsed.department;
+        }
+        fetch('/api/access-log', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            path: window.location.pathname + window.location.search,
+            userName: currentName,
+            department: currentDept
+          })
+        })
+          .then((r) => r.json())
+          .then((res) => {
+            if (res?.log) {
+              const existing = localStorage.getItem('xp_mailshield_audit_logs');
+              const parsedLogs = existing ? JSON.parse(existing) : [];
+              parsedLogs.unshift(res.log);
+              localStorage.setItem('xp_mailshield_audit_logs', JSON.stringify(parsedLogs.slice(0, 200)));
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Ignore storage errors
+    }
   }, []);
 
   const handleSaveUser = () => {

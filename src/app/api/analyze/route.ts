@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { EmailAnalysisInput, EmailAnalysisResult } from '@/types/email';
 import { analyzeEmailHeuristically } from '@/lib/heuristic-analyzer';
 import { addLog } from '@/lib/logs-store';
+import { inspectRequestSecurity, logSecurityEvent } from '@/lib/security-logger';
 
 function parseRawEmailHeaders(raw: string): Partial<EmailAnalysisInput> {
   const result: Partial<EmailAnalysisInput> = {
@@ -48,6 +49,26 @@ function parseRawEmailHeaders(raw: string): Partial<EmailAnalysisInput> {
 export async function POST(req: NextRequest) {
   try {
     const data = await req.json();
+
+    const inspection = inspectRequestSecurity(
+      req,
+      `${data.userName || ''} ${data.department || ''} ${data.provider || ''}`
+    );
+    if (inspection.isThreat) {
+      logSecurityEvent(req, {
+        eventType: 'intrusion',
+        userName: data.userName || 'API Client',
+        department: data.department || 'Eksternal',
+        subject: '[INTRUSI] Aktivitas mencurigakan pada /api/analyze',
+        sender: '/api/analyze',
+        threatLevel: inspection.threatLevel,
+        threatScore: inspection.threatScore,
+        path: '/api/analyze',
+        reason: inspection.reasons.join(' | '),
+        analyzedWith: 'DetectorLantra Intrusion Guard'
+      });
+    }
+
     let input: EmailAnalysisInput = {
       sender: data.sender || '',
       replyTo: data.replyTo || '',

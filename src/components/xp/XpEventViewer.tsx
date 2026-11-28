@@ -26,6 +26,7 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
   const [logs, setLogs] = useState<ScanLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [filterLevel, setFilterLevel] = useState<'all' | 'dangerous' | 'suspicious' | 'safe'>('all');
+  const [filterEventType, setFilterEventType] = useState<'all' | 'scan' | 'access' | 'intrusion'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLog, setSelectedLog] = useState<ScanLogEntry | null>(null);
 
@@ -107,9 +108,10 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
       return;
     }
 
-    const headers = ['ID', 'Waktu', 'Pengguna', 'Divisi', 'Subjek Email', 'Pengirim', 'Level Ancaman', 'Skor', 'IP Address', 'Lokasi', 'Engine'];
+    const headers = ['ID', 'Tipe Event', 'Waktu', 'Pengguna', 'Divisi', 'Subjek / Aktivitas', 'Pengirim / Path', 'Level Ancaman', 'Skor', 'IP Address', 'Lokasi', 'Engine', 'Keterangan'];
     const rows = logs.map(l => [
       `"${l.id}"`,
+      `"${l.eventType || 'scan'}"`,
       `"${new Date(l.timestamp).toLocaleString('id-ID')}"`,
       `"${l.userName}"`,
       `"${l.department || '-'}"`,
@@ -119,7 +121,8 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
       l.threatScore,
       `"${l.ip}"`,
       `"${l.location}"`,
-      `"${l.analyzedWith}"`
+      `"${l.analyzedWith}"`,
+      `"${(l.reason || '').replace(/"/g, '""')}"`
     ]);
 
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
@@ -133,6 +136,8 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
   };
 
   const filteredLogs = logs.filter(l => {
+    const eventType = l.eventType || 'scan';
+    if (filterEventType !== 'all' && eventType !== filterEventType) return false;
     if (filterLevel !== 'all' && l.threatLevel !== filterLevel) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -140,7 +145,8 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
       const matchSubject = l.emailSubject.toLowerCase().includes(q);
       const matchIp = l.ip.toLowerCase().includes(q);
       const matchSender = l.sender.toLowerCase().includes(q);
-      if (!matchUser && !matchSubject && !matchIp && !matchSender) return false;
+      const matchReason = (l.reason || '').toLowerCase().includes(q);
+      if (!matchUser && !matchSubject && !matchIp && !matchSender && !matchReason) return false;
     }
     return true;
   });
@@ -228,11 +234,22 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
             </div>
 
             <select
+              value={filterEventType}
+              onChange={(e) => setFilterEventType(e.target.value as unknown as typeof filterEventType)}
+              className="xp-input px-1 py-0.5 text-[11px] font-semibold text-gray-800"
+            >
+              <option value="all">Semua Event ({logs.length})</option>
+              <option value="intrusion">🚨 Intrusi / Serangan</option>
+              <option value="access">🚪 Akses Masuk</option>
+              <option value="scan">📧 Scan Email</option>
+            </select>
+
+            <select
               value={filterLevel}
               onChange={(e) => setFilterLevel(e.target.value as unknown as typeof filterLevel)}
               className="xp-input px-1 py-0.5 text-[11px] font-semibold text-gray-800"
             >
-              <option value="all">Semua Tipe ({logs.length})</option>
+              <option value="all">Semua Level</option>
               <option value="dangerous">🛑 Bahaya Kritis</option>
               <option value="suspicious">⚠️ Mencurigakan</option>
               <option value="safe">ℹ️ Aman</option>
@@ -370,6 +387,12 @@ export const XpEventViewer: React.FC<XpEventViewerProps> = ({ isOpen, onClose })
                   </strong>
                   <span className="text-gray-500 ml-2">via {selectedLog.analyzedWith}</span>
                 </div>
+                {selectedLog.reason && (
+                  <div>
+                    <span className="text-gray-500 font-semibold">Detail Keamanan: </span>
+                    <span className="text-gray-900">{selectedLog.reason}</span>
+                  </div>
+                )}
                 <div className="text-[10px] text-gray-500 truncate" title={selectedLog.userAgent}>
                   <span className="font-semibold">User-Agent: </span>{selectedLog.userAgent}
                 </div>
