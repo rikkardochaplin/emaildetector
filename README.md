@@ -160,4 +160,4 @@ Pengguna juga dapat memasukkan API Key secara mandiri melalui menu **Pengaturan 
 Didistribusikan di bawah lisensi MIT. Silakan gunakan, pelajari, dan kembangkan sesuai kebutuhan keamanan organisasi Anda.
 
 ---
-*Dibuat dengan ❤️ dan nostalgia era keemasan komputasi Windows XP untuk PT Pamerindo Indonesia.*
+*Dibuat dengan ❤️.*
